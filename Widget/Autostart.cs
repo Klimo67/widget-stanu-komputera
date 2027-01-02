@@ -328,7 +328,7 @@ class PanelAutostart : Zakladka
         p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink; p.Location = new Point(14, 14);
         
         opis.AutoSize = true; opis.Margin = new Padding(3, 0, 3, 6);
-        opis.Text = "Ptaszek = włącza się przy starcie. Odznacz, żeby wyłączyć. Niczego nie kasuję, więc zawsze można włączyć z powrotem."; p.Controls.Add(opis);
+        opis.Text = "Zaznaczone programy włączają się razem z komputerem."; p.Controls.Add(opis);
         lista.View = View.Details; lista.CheckBoxes = true; lista.FullRowSelect = true; lista.HideSelection = false; lista.MultiSelect = false; lista.ShowItemToolTips = true;
         lista.HeaderStyle = ColumnHeaderStyle.Nonclickable; lista.Size = new Size((int)(780 * sk), (int)(380 * sk));
         string[] kol = { "Program", "Działa teraz", "Uwagi" }; int[] sz = { 330, 130, 295 };

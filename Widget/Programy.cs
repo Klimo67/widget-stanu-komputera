@@ -243,7 +243,7 @@ class PanelProgramy : Zakladka
         Watek(delegate
         {
             List<ProgramWpis> l = Programy.Lista(); try { Powiazania.Ocen(l); } catch { }
-            Ui(delegate { if (nr != wczytania) return; programy = l; Wypelnij(); stan.Text = komunikat ?? "Wybierz program i kliknij „Odinstaluj”. Klikając nagłówek „Rozmiar”, ustawisz największe na górze."; Zglos(Praca.Trwa, "Lista gotowa, liczę wielkość gier…"); });
+            Ui(delegate { if (nr != wczytania) return; programy = l; Wypelnij(); stan.Text = komunikat ?? "Kliknięcie nagłówka „Rozmiar” ustawia największe na górze."; Zglos(Praca.Trwa, "Lista gotowa, liczę wielkość gier…"); });
             // Gry ze Steama nie podają rozmiaru, więc liczę ich folder.
             foreach (ProgramWpis p in l)
             {

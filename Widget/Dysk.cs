@@ -243,13 +243,13 @@ static class Zdrowie
 // Własne okienko ostrzeżenia: powiadomienia Windows bywają wyciszone. Nie przejmuje klawiatury.
 class OknoInfo : Form
 {
-    public OknoInfo(string tytul, string tekst, string guzik, MethodInvoker akcja, Icon ikona)
+    public OknoInfo(string tytul, string tekst, string guzik, MethodInvoker akcja, Icon ikona, bool dobre = false)
     {
         Text = tytul; Icon = ikona; Font = new Font("Segoe UI", 10); TopMost = true; MaximizeBox = MinimizeBox = false;
         FormBorderStyle = FormBorderStyle.FixedDialog; AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
         StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14);
         FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.Location = new Point(14, 14);
-        Label a = new Label(); a.Text = tytul; a.AutoSize = true; a.Font = new Font("Segoe UI", 14, FontStyle.Bold); a.ForeColor = Color.Firebrick; a.Margin = new Padding(3, 3, 3, 8);
+        Label a = new Label(); a.Text = tytul; a.AutoSize = true; a.Font = new Font("Segoe UI", 14, FontStyle.Bold); a.ForeColor = dobre ? Wyglad.Akcent : Color.Firebrick; a.Margin = new Padding(3, 3, 3, 8);
         Label b = new Label(); b.Text = tekst; b.AutoSize = true; b.Margin = new Padding(3, 3, 3, 12);
         Button g = new Button(); g.Text = guzik; g.AutoSize = true; g.Padding = new Padding(8, 2, 8, 2);
         g.Click += delegate { Close(); akcja(); };
@@ -289,7 +289,7 @@ class PanelMiejsca : Panel
         lista.Columns.Add("Nazwa", (int)(410 * sk)); lista.Columns.Add("Rozmiar", (int)(90 * sk), HorizontalAlignment.Right); lista.Columns.Add("Uwagi", (int)(225 * sk));
         t.Controls.Add(lista, 0, 3);
         stan.AutoSize = true; stan.Margin = new Padding(3, 6, 3, 3); t.Controls.Add(stan, 0, 4);
-        stan.Text = "Wybierz dysk i kliknij „Policz”. Ta zakładka niczego nie usuwa.";
+        stan.Text = "Wybierz dysk i kliknij „Policz”.";
         Controls.Add(t);
 
         policz.Click += delegate { Start_(); };

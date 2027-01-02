@@ -226,6 +226,7 @@ class OknoUstawien : Form
     // Po przeciągnięciu widgetu myszą lista przeskakuje na „Własne miejsce”.
     public void PokazMiejsce() { wpisuje = true; miejsce.SelectedIndex = ust.WlasnaPozycja ? Ustawienia.Miejsca.Length : ust.Miejsce; wpisuje = false; }
 
+    public MethodInvoker Pomoc;
     public OknoUstawien(Ustawienia u, Wiersz[] w, MethodInvoker zmiana, Action<int> ustawMiejsce, Func<Keys, string> zmienSkrot, Icon ikona)
     {
         ust = u; Text = "Ustawienia zegarów"; Icon = ikona;
@@ -236,7 +237,7 @@ class OknoUstawien : Form
         FlowLayoutPanel p = new FlowLayoutPanel();
         p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         p.Location = new Point(14, 14);
-        Wyglad.Tytul(p, "Ustawienia zegarów", "Zegary to cyferki na pulpicie. Zmiany widać od razu i zapisują się same.");
+        Wyglad.Tytul(p, "Ustawienia zegarów", "Zmiany widać od razu i zapisują się same.");
         TableLayoutPanel kolumny = new TableLayoutPanel(); kolumny.ColumnCount = 2; kolumny.AutoSize = true; kolumny.AutoSizeMode = AutoSizeMode.GrowAndShrink; kolumny.Margin = new Padding(0); p.Controls.Add(kolumny);
         FlowLayoutPanel lewa = Kolumna(0), prawa = Kolumna(36); kolumny.Controls.Add(lewa, 0, 0); kolumny.Controls.Add(prawa, 1, 0);
 
@@ -265,7 +266,7 @@ class OknoUstawien : Form
 
         prawa.Controls.Add(Naglowek("Położenie zegarów"));
         Label opis = new Label(); opis.AutoSize = true; opis.Margin = new Padding(3, 2, 3, 6);
-        opis.Text = "Możesz też złapać zegary myszą i przeciągnąć, gdzie chcesz.\nMiejsce zapamięta się samo. Działa, gdy to okno jest otwarte.";
+        opis.Text = "Przy otwartym oknie możesz też przeciągnąć zegary myszą.";
         miejsce.DropDownStyle = ComboBoxStyle.DropDownList; miejsce.Width = 230; miejsce.MaxDropDownItems = 9; miejsce.Items.AddRange(Ustawienia.Miejsca); miejsce.Items.Add("Własne miejsce"); PokazMiejsce();
         miejsce.SelectedIndexChanged += delegate { if (!wpisuje) ustawMiejsce(miejsce.SelectedIndex); };
         prawa.Controls.Add(miejsce); prawa.Controls.Add(opis);
@@ -290,7 +291,8 @@ class OknoUstawien : Form
         gry.CheckedChanged += delegate { u.WGrach = gry.Checked; zmiana(); };
         lewa.Controls.Add(gry);
         Button ok = Przycisk("Gotowe", delegate { Close(); }); ok.Margin = new Padding(3, 12, 3, 3);
-        p.Controls.Add(ok);
+        Button pomoc = Przycisk("Pomoc", delegate { Close(); if (Pomoc != null) Pomoc(); }); pomoc.Margin = ok.Margin;
+        FlowLayoutPanel dol = new FlowLayoutPanel(); dol.AutoSize = true; dol.AutoSizeMode = AutoSizeMode.GrowAndShrink; dol.WrapContents = false; dol.Margin = new Padding(0); dol.Controls.Add(ok); dol.Controls.Add(pomoc); p.Controls.Add(dol);
         AcceptButton = ok; CancelButton = ok;
         Controls.Add(p); Wyglad.Okno(this);
         Load += delegate
@@ -752,11 +754,18 @@ class Okno : Form
         if (oknoUst != null) { Wyglad.NaWierzch(oknoUst); return; }
         oknoUst = new OknoUstawien(ust, w, delegate { ust.Zapisz(); Ustaw(); Widocznosc(); },
             UstawMiejsce, ZmienSkrot, ikonaOkien);
+        oknoUst.Pomoc = PokazPomoc;
         oknoUst.FormClosed += delegate { oknoUst = null; Edycja(false); };
         ukryty = false; Edycja(true);
         oknoUst.Show(); Wyglad.NaWierzch(oknoUst);
     }
 
+    OknoPomocy oknoPom;
+    void PokazPomoc()
+    {
+        if (oknoPom != null) { Wyglad.NaWierzch(oknoPom); return; }
+        oknoPom = new OknoPomocy(ikonaOkien); oknoPom.FormClosed += delegate { oknoPom = null; }; oknoPom.Show();
+    }
     bool WlaczSkrot(Keys s)
     {
         Win.UnregisterHotKey(Handle, 1);
@@ -812,12 +821,13 @@ class Okno : Form
         ContextMenuStrip m = new ContextMenuStrip();
         ToolStripMenuItem pokaz = new ToolStripMenuItem("Pokazuj zegary"); pokaz.Checked = true;
         pokaz.Click += delegate { ukryty = !ukryty; Widocznosc(); };
+        ToolStripMenuItem pomoc = new ToolStripMenuItem("Pomoc…"); pomoc.Click += delegate { PokazPomoc(); };
         m.Opening += delegate { pokaz.Checked = !ukryty; };
         ToolStripMenuItem ustaw = new ToolStripMenuItem("Ustawienia zegarów…"); ustaw.Font = new Font(ustaw.Font, FontStyle.Bold);
         ustaw.Click += delegate { PokazUstawienia(); };
         ToolStripMenuItem zamknij = new ToolStripMenuItem("Zamknij widget");
         zamknij.Click += delegate { Close(); };
-        m.Items.AddRange(new ToolStripItem[] { ustaw, pokaz, new ToolStripSeparator(), zamknij });
+        m.Items.AddRange(new ToolStripItem[] { ustaw, pokaz, pomoc, new ToolStripSeparator(), zamknij });
         Wyglad.UbierzMenu(m); ustaw.Font = new Font(m.Font, FontStyle.Bold); tray.ContextMenuStrip = m; tray.Icon = ikonaOk; tray.Text = "Widget stanu komputera"; tray.Visible = true;
         tray.DoubleClick += delegate { PokazUstawienia(); };
     }

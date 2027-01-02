@@ -144,7 +144,7 @@ class OknoUstawienia : Form
         t.ColumnCount = 3; t.AutoSize = true; t.AutoSizeMode = AutoSizeMode.GrowAndShrink; t.Margin = new Padding(0); p.Controls.Add(t);
         stan.AutoSize = true; stan.MaximumSize = new Size((int)(620 * sk), 0); stan.UseMnemonic = false; stan.Margin = new Padding(3, 8, 3, 8); p.Controls.Add(stan);
         Button z = Guzik("Zamknij"); z.DialogResult = DialogResult.Cancel; p.Controls.Add(z); Wyglad.Ubierz(z); Wyglad.Linie(t); Wyglad.TloOkna(this); AcceptButton = CancelButton = z; Controls.Add(p);
-        stan.Text = firmowy ? "Tym komputerem zarządza firma, więc niczego tu nie zmieniam. Pokaż tę listę informatykowi." : "Nic nie zmienia się samo. Przed każdą poprawą zapytam, a Windows może poprosić o zgodę.";
+        stan.Text = firmowy ? "Tym komputerem zarządza firma, więc niczego tu nie zmieniam. Pokaż tę listę informatykowi." : "";
         Wypelnij();
     }
 

@@ -261,7 +261,7 @@ class PanelPrzeglad : Zakladka
             kropki[i].Visible = tytuly[i].Visible = stany[i].Visible = !p.Ukryj; guziki[i].Visible = !p.Ukryj && p.Guzik != null;
         }
         t.ResumeLayout(true); ponow.Enabled = zostalo == 0;
-        if (!zaczety) { wynik.Text = "Kliknij „Rozpocznij przegląd”. Potrwa to do minuty."; Wyglad.Podsumowanie(wynik, Ocena.Trwa); return; }
+        if (!zaczety) { wynik.Text = "Przegląd potrwa do minuty."; Wyglad.Podsumowanie(wynik, Ocena.Trwa); return; }
         if (zostalo > 0) Zglos(Praca.Trwa, zostalo > 1 || punkty.Count == 1 ? "Sprawdzam: " + (punkty.Count - zostalo) + " z " + punkty.Count + "…" : "Sprawdzam, został 1 punkt…"); else Zglos(Praca.Gotowe, "Gotowe, sprawdzone o " + DateTime.Now.ToString("HH:mm"));
         wynik.Text = Werdykt(punkty, zostalo); Ocena og = Ocena.Dobrze; foreach (Punkt p in punkty) if (p.Ocena == Ocena.Zle || p.Ocena == Ocena.Uwaga && og != Ocena.Zle) og = p.Ocena; Wyglad.Podsumowanie(wynik, zostalo > 0 ? Ocena.Trwa : og);
     }

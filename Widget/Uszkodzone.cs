@@ -243,7 +243,7 @@ class PanelUszkodzone : Zakladka
     {
         FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink; p.Location = new Point((int)(8 * sk), (int)(6 * sk));
         Label n = new Label(); n.AutoSize = true; n.MaximumSize = new Size((int)(780 * sk), 0); n.Margin = new Padding(3, 3, 3, 6);
-        n.Text = "Szuka zdjęć, muzyki, filmów i dokumentów, w których brakuje zawartości. Najpierw obejrzyj, potem zdecyduj."; p.Controls.Add(n);
+        n.Text = "Szuka zdjęć, muzyki, filmów i dokumentów, w których brakuje zawartości."; p.Controls.Add(n);
         FlowLayoutPanel g1 = Rzad(); Label a = new Label(); a.Text = "Gdzie:"; a.AutoSize = true; a.Anchor = AnchorStyles.Left;
         gdzie.DropDownStyle = ComboBoxStyle.DropDownList; gdzie.Width = (int)(330 * sk); gdzie.Anchor = AnchorStyles.Left; gdzie.Items.Add("Pulpit, Dokumenty, Obrazy, Muzyka, Wideo, Pobrane");
         foreach (string d in Sprzet.Dyski) gdzie.Items.Add("Cały dysk " + d + ":"); gdzie.Items.Add("Wybierz folder…"); gdzie.SelectedIndex = 0; gdzie.SelectedIndexChanged += delegate { Wybor(); };
@@ -263,7 +263,7 @@ class PanelUszkodzone : Zakladka
         stracone = Guzik("Zaznacz puste"); stracone.Click += delegate { zbiorczo = true; foreach (ListViewItem w in lista.Items) if (((Uszkodzony)w.Tag).Stracony) w.Checked = true; zbiorczo = false; Przyciski(); };
         kosz = Guzik("Przenieś zaznaczone do Kosza"); kosz.Click += delegate { Wyrzuc(); };
         g3.Controls.Add(otworz); g3.Controls.Add(pokaz); g3.Controls.Add(dobry); g3.Controls.Add(stracone); g3.Controls.Add(kosz); p.Controls.Add(g3);
-        stan.AutoSize = true; stan.MaximumSize = new Size((int)(780 * sk), 0); stan.Margin = new Padding(3, 4, 3, 3); stan.UseMnemonic = false; stan.Text = "Kliknij „Szukaj”. Samo szukanie niczego nie zmienia."; p.Controls.Add(stan);
+        stan.AutoSize = true; stan.MaximumSize = new Size((int)(780 * sk), 0); stan.Margin = new Padding(3, 4, 3, 3); stan.UseMnemonic = false; p.Controls.Add(stan);
         Controls.Add(p); Podglad(); Przyciski();
         zegar.Interval = 400; zegar.Tick += delegate { if (praca != null) stan.Text = "Szukam… sprawdzone pliki: " + praca.Plikow + " (" + Smieci.Rozmiar(Interlocked.Read(ref praca.Bajty)) + "), znalezione: " + lista.Items.Count; };
     }
@@ -322,7 +322,7 @@ class PanelUszkodzone : Zakladka
         if (praca != s) return; praca = null; zegar.Stop(); int kopie = 0;
         foreach (ListViewItem w in lista.Items) { Uszkodzony u = (Uszkodzony)w.Tag; u.Kopia = s.Kopia(u); if (u.Kopia != null) { kopie++; w.ToolTipText += "\nDobra kopia: " + u.Kopia; } }
         stan.Text = (blad != null ? "Przerwane: " + blad + " " : s.Stop ? "Zatrzymane. " : "") + "Sprawdzone pliki: " + s.Plikow + " (" + Smieci.Rozmiar(s.Bajty) + "), znalezione: " + lista.Items.Count + "." +
-            (kopie > 0 ? " Mają dobrą kopię gdzie indziej: " + kopie + "." : "") + (s.Ukryte > 0 ? " Ukryte, bo uznałeś je za dobre: " + s.Ukryte + "." : "") + (s.Pominiete > 0 ? " Pominięte (zajęte albo tylko w chmurze): " + s.Pominiete + "." : "") + (lista.Items.Count > 0 ? " Kliknij plik, żeby go obejrzeć." : "");
+            (kopie > 0 ? " Mają dobrą kopię gdzie indziej: " + kopie + "." : "") + (s.Ukryte > 0 ? " Ukryte, bo uznałeś je za dobre: " + s.Ukryte + "." : "") + (s.Pominiete > 0 ? " Pominięte (zajęte albo tylko w chmurze): " + s.Pominiete + "." : "");
         Podglad(); Przyciski(); Zglos(blad != null ? Praca.Blad : Praca.Gotowe, blad != null ? "Przerwane, powód jest na dole" : (s.Stop ? "Zatrzymane" : "Gotowe") + ", znalezione: " + lista.Items.Count);
     }
 

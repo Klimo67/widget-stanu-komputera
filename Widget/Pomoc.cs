@@ -11,92 +11,65 @@ static class Podpowiedzi
     // początek napisu na przycisku lub przy ptaszku, wyjaśnienie
     static readonly string[,] Opcje = {
         // Przegląd
-        { "Rozpocznij przegląd", "Sprawdza stan komputera. Niczego nie zmienia. W tym czasie możesz przejść na inną stronę." },
-        { "Sprawdź ponownie", "Sprawdza wszystko jeszcze raz. Niczego nie zmienia." },
-        { "Co zajmuje miejsce", "Otwiera zakładkę, w której zobaczysz największe foldery i pliki." },
-        { "Zabezpieczenia", "Otwiera Zabezpieczenia Windows, czyli antywirusa i zaporę." },
         { "Ustaw", "Otwiera okno Windows. Wybierz tam dysk C:, kliknij „Konfiguruj” i „Włącz ochronę systemu”." },
-        { "Pokaż w Eksploratorze", "Otwiera folder, w którym to leży. Niczego nie usuwa." },
-        { "Pokaż w folderze", "Otwiera folder, w którym leży ten plik. Niczego nie usuwa." },
-        { "Pokaż w sklepie", "Otwiera stronę zaznaczonej aplikacji w Microsoft Store. Możesz tam sprawdzić, co to jest." },
-        { "Zainstaluj ze sklepu", "Otwiera stronę aplikacji w Microsoft Store. Instalujesz ją tam sam przyciskiem „Pobierz”." },
         { "Pokaż też ryzykowne i pominięte", "Pokazuje też aktualizacje, które mogą popsuć inny program, oraz te, których nie chcesz dostawać." },
-        { "Pokaż też ryzykowne", "Pokazuje też rzeczy, których usunięcie lub wyłączenie może coś zepsuć. Powód jest w kolumnie „Uwagi”. Jeśli nie masz pewności, zostaw je w spokoju." },
-        { "Pokaż też odradzane", "Pokazuje też stare albo niebezpieczne sterowniki i BIOS. Lepiej ich nie instalować." },
+        { "Pokaż też ryzykowne", "Pokazuje też rzeczy, których usunięcie lub wyłączenie może coś zepsuć. Powód jest w kolumnie „Uwagi”." },
+        { "Pokaż też odradzane", "Pokazuje też starsze albo niepewne sterowniki i BIOS." },
         { "Pokaż podsumowanie po wyjściu", "Po zamknięciu gry pokaże najwyższe temperatury i zajętą pamięć." },
-        { "Pokaż", "Pokazuje listę znalezionych ustawień i pozwala je poprawić. Nic nie zmieni się bez pytania." },
         // Czyszczenie
         { "Pliki tymczasowe", "Robocze pliki, które programy zostawiły po sobie. Nowszych niż 7 dni nie ruszam, bo mogą być jeszcze potrzebne." },
         { "Pliki instalacyjne po aktualizacjach NVIDIA", "Pobrane instalatory sterowników karty graficznej. Po instalacji są zbędne. Samego sterownika nie usuwam." },
-        { "Stare raporty o błędach", "Zapiski Windows o programach, które się zawiesiły. Przydają się tylko przy szukaniu przyczyny awarii." },
+        { "Stare raporty o błędach", "Zapiski Windows o programach, które się zawiesiły." },
         { "Pamięć podręczna grafiki", "Pliki, dzięki którym gry ładują się szybciej. Usuń je, gdy gra źle wyświetla obraz. Potem przez chwilę może przycinać." },
-        { "Kosz", "Opróżnia Kosz na zawsze. Zajrzyj do niego najpierw, bo tych plików nie da się łatwo odzyskać." },
-        { "Usuń zaznaczone", "Usuwa tylko to, co ma ptaszek. Najpierw zapyta." },
-        { "Szukaj", "Szuka zdjęć, filmów, muzyki i dokumentów, które się nie otwierają. Samo szukanie niczego nie usuwa." },
-        { "Otwórz", "Otwiera zaznaczony plik. Sprawdź tak, czy naprawdę jest zepsuty." },
         { "Jest dobry, nie pokazuj", "Zapamiętuje, że ten plik jest w porządku. Następnym razem nie będzie go na liście." },
         { "Zaznacz puste", "Zaznacza pliki, w których nic już nie ma, więc nie da się ich uratować." },
-        { "Przenieś zaznaczone do Kosza", "Przenosi zaznaczone do Kosza. Dopóki go nie opróżnisz, możesz je przywrócić." },
+        { "Napraw dokładniej", "Windows pobiera z internetu zdrowe kopie swoich plików, a potem sprawdza wszystko jeszcze raz." },
         // Aktualizacje
-        { "Sprawdź aktualizacje", "Szuka nowych wersji Windows, sterowników i programów. Niczego nie instaluje." },
         { "Aktualizuj wybrane", "Aktualizuje zaznaczoną pozycję. Przy programach najpierw zapyta, a przy Windows i sterownikach otworzy ustawienia Windows." },
         { "Nie proponuj tego", "Ukrywa aktualizacje tego programu. Przydaje się, gdy wszystko działa i nie chcesz ryzykować." },
-        { "Windows Update", "Otwiera aktualizacje w ustawieniach Windows." },
-        { "NVIDIA App", "Otwiera program NVIDIA albo stronę ze sterownikami do karty graficznej." },
-        { "Grafika Intel", "Otwiera stronę Intela ze sterownikami do grafiki wbudowanej w procesor." },
-        { "Grafika AMD", "Otwiera stronę AMD ze sterownikami do karty graficznej." },
-        { "BIOS", "BIOS to program, który uruchamia komputer przed Windows. Otwieram tylko stronę producenta. Nie aktualizuj go bez potrzeby, a w trakcie nie odłączaj prądu." },
-        // Co zajmuje miejsce
-        { "Policz", "Liczy, ile zajmują foldery na wybranym dysku. Niczego nie usuwa." },
-        { "W górę", "Wraca do folderu wyżej." },
-        // Programy
-        { "Odinstaluj zaznaczone", "Usuwa aplikacje, przy których jest ptaszek. Najpierw zapyta i powie, co stracisz." },
-        { "Odinstaluj", "Usuwa zaznaczony program. Najpierw zapyta, potem otworzy się okno odinstalowania tego programu." },
-        { "Odśwież", "Wczytuje listę jeszcze raz." },
-        { "Aplikacje ze sklepu", "Otwiera listę aplikacji w ustawieniach Windows." },
-        { "Zostaw", "Zamyka tę listę. Foldery zostaną na dysku." },
+        { "BIOS", "Otwiera stronę producenta. W trakcie aktualizacji BIOS-u nie odłączaj prądu." },
         // Dodatki Windows
-        { "Pasek z pogodą", "Pogoda i wiadomości na pasku zadań. Ptaszek = pasek jest widoczny. Szary napis oznacza, że na tym komputerze go nie ma." },
-        { "Samodzielne dogrywanie", "Windows potrafi sam doinstalować polecane aplikacje i gry, o które nikt nie prosił. Ptaszek = pozwalasz mu na to. Lepiej zostawić bez ptaszka." },
-        { "Propozycje aplikacji", "Polecane aplikacje, czyli głównie reklamy w menu Start. Ptaszek = będą się pokazywać. Twoje programy zostają na miejscu." },
-        { "Szukanie w internecie", "Gdy wpisujesz coś w wyszukiwarkę Windows, pokazuje ona też wyniki z internetu. Bez ptaszka szuka tylko na tym komputerze. Przeglądarka działa jak zwykle." },
+        { "Pasek z pogodą", "Pogoda i wiadomości na pasku zadań. Szary napis oznacza, że na tym komputerze go nie ma." },
+        { "Samodzielne dogrywanie", "Windows potrafi sam doinstalować polecane aplikacje i gry." },
+        { "Propozycje aplikacji", "Polecane aplikacje, czyli głównie reklamy w menu Start." },
+        { "Szukanie w internecie", "Gdy wpisujesz coś w wyszukiwarkę Windows, pokazuje ona też wyniki z internetu. Bez ptaszka szuka tylko na tym komputerze." },
+        { "Ekran „Dokończ", "Co jakiś czas po włączeniu komputera namawia na konto Microsoft, OneDrive i Microsoft 365." },
+        { "Porady i sugestie", "Powiadomienia z podpowiedziami i polecanymi usługami Microsoftu." },
+        { "Ciekawostki", "Teksty i odnośniki widoczne przed zalogowaniem." },
+        { "Reklamy OneDrive", "Paski z propozycjami u góry okna z plikami. Ukrywa też powiadomienia OneDrive w tym miejscu." },
+        { "Propozycje w Ustawieniach", "Polecane usługi i funkcje w oknie Ustawienia." },
+        { "Okienko po pięciu", "Wyskakuje na przykład w grach. Klawisze trwałe nadal włączysz w ustawieniach ułatwień dostępu." },
+        { "Końcówki nazw", "Widać wtedy, czy plik to zdjęcie, czy program udający zdjęcie, na przykład „foto.jpg.exe”." },
+        { "„Zakończ zadanie”", "Zamyka zawieszony program bez Menedżera zadań. Niezapisana praca w nim przepada." },
         // Autostart
-        { "Wyłącz z autostartu i zamknij", "Program zamknie się teraz i nie włączy się sam po uruchomieniu komputera. Nadal możesz go włączyć ręcznie." },
+        { "Wyłącz z autostartu i zamknij", "Program zamknie się teraz i nie włączy się sam po uruchomieniu komputera." },
         { "Zamknij teraz", "Zamyka program tylko teraz. Przy następnym uruchomieniu komputera może włączyć się znowu." },
         // Ustawienia
         { "Pokazuj zegary też na pełnym ekranie", "Bez ptaszka zegary chowają się, gdy grasz albo oglądasz film na pełnym ekranie." },
-        { "Aktualizuj widget", "Sprawdza na GitHubie, czy jest nowsza wersja widgetu. Gdy jest, zapyta, czy ją zainstalować." },
-        { "Aktualizuj teraz", "Pobiera nową wersję widgetu z GitHuba i włącza ją. Twoje ustawienia zostają." },
-        { "Dodaj skrót na pulpit", "Kładzie na pulpicie ikonę, którą uruchomisz widget albo otworzysz jego ustawienia." },
-        { "Uruchamiaj razem z Windows", "Widget włączy się sam po uruchomieniu komputera." } };
+        { "Aktualizuj widget", "Sprawdza na GitHubie, czy jest nowsza wersja widgetu. Gdy jest, zapyta, czy ją zainstalować." } };
 
     // tytuły w Przeglądzie
     static readonly string[,] Tytuly = {
-        { "Wolne miejsce", "Gdy na dysku C: jest ciasno, Windows i programy zwalniają." },
         { "Zdrowie dysku", "Stan, który podaje sam dysk. Gdy zgłasza problem, od razu skopiuj ważne pliki gdzie indziej." },
-        { "Antywirus", "Program, który chroni przed wirusami. Powinien być włączony i aktualny." },
         { "Zapora", "Pilnuje, żeby obce komputery nie łączyły się z Twoim." },
         { "Ustawienia bezpieczeństwa", "Na przykład czy Windows pyta o zgodę przed instalacją i czy pobiera poprawki." },
-        { "Windows i sterowniki", "Czekające poprawki Windows. Sterownik to program, dzięki któremu działa sprzęt, np. dźwięk." },
-        { "Aktualizacje programów", "Programy, które mają nowszą wersję." },
-        { "Autostart", "Programy, które włączają się razem z komputerem. Im ich mniej, tym szybciej startuje." },
+        { "Windows i sterowniki", "Czekające poprawki Windows." },
         { "Punkty przywracania", "Zapisane ustawienia Windows, do których można wrócić, gdy coś się zepsuje. Nie są kopią zdjęć ani dokumentów." },
-        { "Bateria", "Każda bateria z czasem się zużywa. Poniżej 50% warto pomyśleć o wymianie." },
-        { "Ostatnie uruchomienie", "Ponowne uruchomienie co jakiś czas pomaga, gdy komputer działa wolno." } };
+        { "Bateria", "Poniżej 50% warto pomyśleć o wymianie." } };
 
     // początek identyfikatora aplikacji ze sklepu, do czego służy
     static readonly string[,] Aplikacje = {
         { "Microsoft.XboxGamingOverlay", "Okno otwierane klawiszami Win+G. Nagrywa gry i robi zrzuty ekranu." }, { "Microsoft.XboxSpeechToTextOverlay", "Zamienia rozmowy graczy na napisy w grach Xbox." },
         { "Microsoft.XboxIdentityProvider", "Loguje do konta Xbox. Potrzebuje go na przykład Minecraft, Forza i Game Pass. Gry ze Steama zwykle go nie używają." }, { "Microsoft.Xbox.TCUI", "Okna znajomych i zaproszeń w grach Xbox." },
         { "Microsoft.GamingApp", "Sklep z grami Microsoftu i Game Pass." }, { "MicrosoftWindows.CrossDevice", "Łączy komputer z telefonem. Używa go też „Łącze z telefonem”." }, { "Microsoft.YourPhone", "Pokazuje na komputerze powiadomienia, SMS-y i zdjęcia z telefonu." },
-        { "MicrosoftCorporationII.QuickAssist", "Pozwala innej osobie zobaczyć Twój ekran i pomóc z daleka. Nie wpuszczaj tak nikogo, kto sam do Ciebie dzwoni." }, { "A-Volute.", "Dodatkowe ustawienia dźwięku w słuchawkach. Sam dźwięk działa bez niego." },
+        { "MicrosoftCorporationII.QuickAssist", "Pozwala innej osobie zobaczyć Twój ekran i pomóc z daleka." }, { "A-Volute.", "Dodatkowe ustawienia dźwięku w słuchawkach. Sam dźwięk działa bez niego." },
         { "AD2F1837.OMENLightStudio", "Zmienia kolory podświetlenia w sprzęcie OMEN." }, { "Microsoft.WindowsTerminal", "Okno do wpisywania poleceń. Większość osób go nie potrzebuje." }, { "Microsoft.ScreenSketch", "Robi zrzuty ekranu, otwiera się klawiszami Win+Shift+S." },
         { "Microsoft.MicrosoftOfficeHub", "Strona startowa usług Microsoft 365. Usunięcie jej nie usuwa Worda ani Excela." }, { "Microsoft.OutlookForWindows", "Program do poczty. To nie jest Outlook z pakietu Office." }, { "Microsoft.ZuneMusic", "Odtwarza muzykę i filmy zapisane na komputerze." },
         { "Microsoft.WindowsAlarms", "Budzik, minutnik i stoper." }, { "Microsoft.BearLandscapes", "Zestaw tapet na pulpit." }, { "Microsoft.Copilot", "Asystent AI Microsoftu." }, { "Clipchamp.", "Prosty program do montażu filmów." }, { "Microsoft.WindowsFeedbackHub", "Wysyła opinie o Windows do Microsoftu." },
         { "DuckDuckGo.", "Przeglądarka internetowa. Przed usunięciem sprawdź, czy nie masz w niej zakładek i haseł." }, { "Microsoft.Windows.Photos", "Otwiera i pozwala lekko poprawić zdjęcia." }, { "Microsoft.WindowsNotepad", "Otwiera proste pliki tekstowe." } };
 
-    public static readonly string[] Zakladki = { "Stan komputera w jednym miejscu", "Usuwanie zbędnych i uszkodzonych plików", "Nowe wersje Windows, sterowników i programów", "Największe foldery i pliki", "Odinstalowywanie programów",
-        "Aplikacje dodane przez Windows i ze sklepu", "Co włącza się razem z komputerem", "Krótka instrukcja" };
+    public static readonly string[] Zakladki = { "Stan komputera w jednym miejscu", "Zbędne pliki, uszkodzone pliki i naprawa Windows", "Nowe wersje Windows, sterowników i programów", "Największe foldery i pliki", "Odinstalowywanie programów",
+        "Aplikacje ze sklepu i uciążliwe ustawienia", "Co włącza się razem z komputerem", "Opis funkcji i historia zmian" };
 
     public static string Aplikacja(string id) { for (int i = 0; i < Aplikacje.GetLength(0); i++) if (id.StartsWith(Aplikacje[i, 0], StringComparison.OrdinalIgnoreCase)) return Aplikacje[i, 1]; return null; }
 
@@ -143,52 +116,63 @@ static class Podpowiedzi
 
 class PanelPomoc : Zakladka
 {
-    // Wiersze zaczynające się od # to nagłówki.
     public const string Tresc = @"#Od czego zacząć
-W menu po lewej kliknij „Przegląd”, potem „Rozpocznij przegląd” i popatrz na kropki. Zielona znaczy, że jest dobrze, żółta, że warto zajrzeć, a czerwona, że trzeba coś naprawić. Przycisk obok prowadzi we właściwe miejsce.
-Znak u góry okna mówi, co się dzieje. Niebieski: jeszcze pracuję. Zielony: gotowe, możesz działać. Czerwony: coś się nie udało. Gdy przejdziesz na inną stronę, kropka w menu pokaże, czy tamta już skończyła.
-Gdy nie wiesz, do czego coś służy, zatrzymaj na tym mysz. Po chwili pojawi się wyjaśnienie.
+Zacznij od „Przeglądu”. Przy punktach wymagających uwagi jest przycisk, który prowadzi we właściwe miejsce.
+Część opcji ma wyjaśnienie po zatrzymaniu na nich myszy.
 
-#Jak nie popsuć komputera
-• Usuwaj tylko to, co rozpoznajesz. Jeśli nie masz pewności, zostaw.
-• Rzeczy ryzykowne są ukryte. Po zaznaczeniu „Pokaż też ryzykowne” widać je na czerwono razem z powodem. Brak czerwonego koloru znaczy, że widget niczego nie wykrył, a nie że na pewno jest bezpiecznie.
-• Włącz punkty przywracania: „Przegląd”, przycisk „Ustaw”. Dzięki nim można cofnąć Windows, gdy coś pójdzie źle.
-• Punkt przywracania nie ratuje zdjęć ani dokumentów. Trzymaj ich kopię na innym dysku albo w chmurze.
+" + OpisZegarow.Pomoc + @"
+#Pozostałe funkcje w menu pod ikoną
+• Test internetu: szybkość pobierania i wysyłania oraz ping, także przy zajętym łączu, z oceną, czy łącze nadaje się do gier.
+• Informacje o systemie: podzespoły i wersja Windows do skopiowania. Bez numerów seryjnych i nazwy użytkownika.
+• Aktualizuj widget: sprawdza, czy na GitHubie jest nowsza wersja, i pyta, czy ją zainstalować. Widget sam tego nie sprawdza.
 
-#Strony w menu
+#Co pokazuje się samo
+• Podsumowanie po wyjściu z gry: najwyższe temperatury i zajęta pamięć. Wyłączysz je w „Ustawieniach zegarów”.
+• Ostrzeżenie, gdy dysk zgłasza problem, antywirus nie działa albo na dysku z Windows kończy się miejsce. W trakcie gry się nie pokazuje.
+
+#Porządki
 • Przegląd: stan komputera. Tylko sprawdza.
-• Czyszczenie: zbędne pliki oraz zdjęcia, filmy i dokumenty, które się nie otwierają.
+• Czyszczenie: zbędne pliki, zdjęcia i dokumenty, które się nie otwierają, oraz sprawdzanie i naprawa plików Windows.
 • Aktualizacje: nowe wersje Windows, sterowników i programów. Nic nie instaluje się samo.
 • Co zajmuje miejsce: największe foldery i pliki. Kliknij folder dwa razy, żeby wejść do środka.
 • Programy: odinstalowywanie. Potem widget pokaże foldery, które zostały po programie.
-• Dodatki Windows: aplikacje dodane przez Windows oraz uciążliwe ustawienia, na przykład reklamy w menu Start.
+• Dodatki Windows: aplikacje dodane przez Windows oraz zakładka „Uciążliwe ustawienia”: reklamy, podpowiedzi, okienko klawiszy trwałych, końcówki plików. Zmiany cofniesz tym samym ptaszkiem.
 • Autostart: co włącza się razem z komputerem. Wyłączenie niczego nie kasuje.
 
-#Zegary na pulpicie
-• Zielone liczby są w normie, żółte są podwyższone, a czerwone oznaczają problem. Przy czerwonym procesorze lub pamięci zobaczysz strzałkę i nazwę programu, który najbardziej je obciąża.
-• Kliknij prawym przyciskiem ikonę widgetu obok zegara, żeby otworzyć menu. Jeśli jej nie widać, kliknij tam strzałkę w górę.
-• W „Ustawieniach zegarów” wybierzesz, co pokazują, jaki mają styl i gdzie stoją. Gdy to okno jest otwarte, możesz przeciągnąć zegary myszą. Schowasz je, odznaczając „Pokazuj zegary”.
-
-#Nowa wersja widgetu
-• W menu pod ikoną obok zegara kliknij „Aktualizuj widget”. Gdy jest nowsza wersja, widget zapyta, czy ją zainstalować. Gdy jej nie ma, nic się nie zmieni. Sam niczego nie sprawdza ani nie pobiera.
+#Bezpieczeństwo zmian
+• Rzeczy ryzykowne są ukryte. Po zaznaczeniu „Pokaż też ryzykowne” widać je na czerwono razem z powodem. Widget może czegoś nie wykryć.
+• Punkty przywracania pozwalają cofnąć zmiany w Windows. Włączysz je w „Przeglądzie” przyciskiem „Ustaw”. Nie są kopią zdjęć ani dokumentów.
 
 #Gdy coś przestało działać
 • Program nie włącza się sam: wejdź w „Autostart” i zaznacz go z powrotem.
 • Zniknął potrzebny plik: poszukaj go w Koszu.
 • Brakuje usuniętej aplikacji: znajdziesz ją na szaro w „Dodatkach Windows”, z przyciskiem „Zainstaluj ze sklepu”.
-• Windows działa źle po zmianach: wpisz w menu Start „Odzyskiwanie” i wybierz przywracanie systemu. Potrzebny jest wcześniej zrobiony punkt przywracania.";
+• Windows się zawiesza albo pokazuje dziwne błędy: wejdź w „Czyszczenie”, zakładka „Pliki Windows”.
+• Windows działa źle po zmianach: wpisz w menu Start „Odzyskiwanie” i wybierz przywracanie systemu. Potrzebny jest wcześniej zrobiony punkt przywracania.
 
-    readonly RichTextBox r = new RichTextBox();
+#Historia zmian
+Masz wersję {wersja}.
+Wersja 1.0.3
+• Sprawdzanie i naprawa plików Windows: „Czyszczenie”, zakładka „Pliki Windows”.
+• Więcej przełączników: „Dodatki Windows”, zakładka „Uciążliwe ustawienia”.
+• Krótsze opisy w całym programie.
+• Pomoc opisuje wszystkie funkcje i ma historię zmian.
+Wersja 1.0.2
+• Na górze jest zawsze okno otwarte jako ostatnie.
+Wersja 1.0.1
+• Jeden wygląd wszystkich okien.
+• Szukanie uszkodzonych zdjęć, filmów, muzyki i dokumentów.
+• Dodatki i uciążliwe ustawienia Windows w jednym miejscu.
+• Ostrzeżenie, gdy dysk ma problem albo antywirus nie działa.
+• Rzeczy ryzykowne są domyślnie ukryte.
+• Pomoc, skrót na pulpicie i przycisk „Aktualizuj widget”.
+Wersja 0.9
+• Pierwsza wersja.
+
+" + OpisZegarow.Historia;
+
     public PanelPomoc()
     {
-        Padding = new Padding((int)(14 * sk), (int)(10 * sk), (int)(6 * sk), (int)(8 * sk));
-        r.Dock = DockStyle.Fill; r.ReadOnly = true; r.BorderStyle = BorderStyle.None; r.BackColor = SystemColors.Window; r.TabStop = false; r.Cursor = Cursors.Default; r.DetectUrls = false; Controls.Add(r);
-        Font zwykla = new Font("Segoe UI", 10), gruba = new Font("Segoe UI", 12, FontStyle.Bold);
-        foreach (string w in Tresc.Replace("\r", "").Split('\n'))
-        {
-            bool n = w.StartsWith("#"); r.SelectionFont = n ? gruba : zwykla; bool punkt = w.StartsWith("• "); r.SelectionIndent = (int)((punkt ? 6 : 0) * sk); r.SelectionHangingIndent = (int)((punkt ? 12 : 0) * sk);
-            r.AppendText((n ? w.Substring(1) : w) + "\n");
-        }
-        r.Select(0, 0);
+        Padding = new Padding((int)(14 * sk), (int)(10 * sk), (int)(6 * sk), (int)(8 * sk)); Controls.Add(new PoleTekstu(Tresc, sk));
     }
 }

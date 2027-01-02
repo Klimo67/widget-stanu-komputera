@@ -13,13 +13,16 @@ Mały widget na pulpit Windows. Pokazuje zużycie i temperaturę procesora, pami
 | Zużycie, temperatury, sieć | tak | tak |
 | Pięć stylów, układy, własne nazwy, miejsce na ekranie | tak | tak |
 | Ping | po włączeniu w ustawieniach | tak |
+| Pomoc i historia zmian | tak | tak |
 | Przegląd komputera i informacje o systemie | nie | tak |
 | Ostrzeżenie, gdy dysk ma problem albo antywirus nie działa | nie | tak |
 | Test prędkości internetu | nie | tak |
 | Podsumowanie po wyjściu z gry | nie | tak |
 | Czyszczenie dysku i szukanie uszkodzonych plików | nie | tak |
+| Sprawdzanie i naprawa plików Windows | nie | tak |
 | Sprawdzanie aktualizacji Windows, sterowników i programów | nie | tak |
 | Odinstalowywanie programów i dodatków Windows | nie | tak |
+| Wyłączanie reklam, podpowiedzi i innych uciążliwych ustawień Windows | nie | tak |
 | Zarządzanie autostartem | nie | tak |
 | Przycisk „Aktualizuj widget” | nie | tak |
 
@@ -31,6 +34,7 @@ Program był sprawdzany tylko na dwóch laptopach: z Windows 11 i z Windows 10. 
 
 - **Czyszczenie zbędnych plików usuwa je na stałe, z pominięciem Kosza.** Dotyczy to starych plików tymczasowych, raportów o błędach, pamięci podręcznej grafiki, pobranych instalatorów NVIDIA i zawartości Kosza.
 - **Uszkodzone pliki** trafiają do Kosza. Program może się pomylić, więc najpierw spróbuj je otworzyć.
+- **Naprawa plików Windows** przywraca oryginały Microsoftu (narzędzia `sfc` i DISM), więc cofa też celowe przeróbki tych plików. Najpierw widać wynik sprawdzenia, a naprawa rusza dopiero po kliknięciu.
 - **Odinstalowywanie** uruchamia deinstalator wybranego programu. Foldery, które po nim zostały, mogą zawierać zapisy gier i ustawienia. Zajrzyj do nich, zanim przeniesiesz je do Kosza.
 - **Zmiany w autostarcie i ustawieniach Windows** mogą wyłączyć coś, czego potrzebujesz. Da się je cofnąć.
 - Rzeczy, które program uznaje za ryzykowne, są domyślnie ukryte. Przed usuwaniem i odinstalowaniem program pyta o zgodę.
@@ -53,6 +57,8 @@ Program nie ma podpisu wydawcy i mało kto go używa, więc Windows lub antywiru
 
 W pełnej wersji wybierz z menu „Aktualizuj widget”. Gdy jest nowsze wydanie, program zapyta, pobierze je i włączy się od nowa, a ustawienia zostaną. Sam niczego nie sprawdza ani nie pobiera. Wersja 0.9 nie ma tego przycisku, więc zamknij ją i podmień plik `Widget.exe` ręcznie.
 
+Wersja z samymi cyferkami ma własny numer, który zmienia się tylko razem z zegarami. Jeśli przy pliku `Widget-same-cyferki` jest ten sam numer co w jej Pomocy, nie ma czego aktualizować. Nową podmienia się ręcznie.
+
 ## Budowanie z kodu
 
 Kompilator jest wbudowany w Windows. Uruchom `zbuduj.cmd` w folderze `Widget` albo `Widget do pracy`.
@@ -66,7 +72,7 @@ Program nie zbiera danych o Tobie i nie ma kont ani reklam. Ustawienia i listy p
 - **Ping:** co 3 sekundy do `1.1.1.1` (Cloudflare), a gdy nie ma odpowiedzi, do `8.8.8.8` (Google). W pełnej wersji działa, gdy na widgecie widać ping albo internet. W wersji z cyferkami dopiero po włączeniu pingu.
 - **Test internetu** (tylko pełna wersja, po kliknięciu): łączy się z `speed.cloudflare.com` i na szybkim łączu zużywa kilkaset MB.
 - **Przegląd i aktualizacje programów** (tylko pełna wersja, po kliknięciu): korzystają z Windows Update i programu `winget`.
-- **Aktualizacja widgetu** (tylko pełna wersja, po kliknięciu): łączy się z GitHubem.
+- **Aktualizuj widget** (tylko pełna wersja, po kliknięciu): łączy się z GitHubem.
 
 Jak przy każdym połączeniu, te serwery widzą Twój adres IP.
 

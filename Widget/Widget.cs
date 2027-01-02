@@ -226,8 +226,9 @@ class OknoUstawien : Form
     // Po przeciągnięciu widgetu myszą lista przeskakuje na „Własne miejsce”.
     public void PokazMiejsce() { wpisuje = true; miejsce.SelectedIndex = ust.WlasnaPozycja ? Ustawienia.Miejsca.Length : ust.Miejsce; wpisuje = false; }
 
+    public MethodInvoker Pomoc;
 #if !PRACA
-    public MethodInvoker Pomoc, Aktualizuj; // otwierają instrukcję i aktualizację widgetu
+    public MethodInvoker Aktualizuj;
 #endif
     public OknoUstawien(Ustawienia u, Wiersz[] w, MethodInvoker zmiana, Action<int> ustawMiejsce, Func<Keys, string> zmienSkrot, Icon ikona)
     {
@@ -239,7 +240,7 @@ class OknoUstawien : Form
         FlowLayoutPanel p = new FlowLayoutPanel();
         p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         p.Location = new Point(14, 14);
-        Wyglad.Tytul(p, "Ustawienia zegarów", "Zegary to cyferki na pulpicie. Zmiany widać od razu i zapisują się same.");
+        Wyglad.Tytul(p, "Ustawienia zegarów", "Zmiany widać od razu i zapisują się same.");
         TableLayoutPanel kolumny = new TableLayoutPanel(); kolumny.ColumnCount = 2; kolumny.AutoSize = true; kolumny.AutoSizeMode = AutoSizeMode.GrowAndShrink; kolumny.Margin = new Padding(0); p.Controls.Add(kolumny);
         FlowLayoutPanel lewa = Kolumna(0), prawa = Kolumna(36); kolumny.Controls.Add(lewa, 0, 0); kolumny.Controls.Add(prawa, 1, 0);
 
@@ -268,7 +269,7 @@ class OknoUstawien : Form
 
         prawa.Controls.Add(Naglowek("Położenie zegarów"));
         Label opis = new Label(); opis.AutoSize = true; opis.Margin = new Padding(3, 2, 3, 6);
-        opis.Text = "Możesz też złapać zegary myszą i przeciągnąć, gdzie chcesz.\nMiejsce zapamięta się samo. Działa, gdy to okno jest otwarte.";
+        opis.Text = "Przy otwartym oknie możesz też przeciągnąć zegary myszą.";
         miejsce.DropDownStyle = ComboBoxStyle.DropDownList; miejsce.Width = 230; miejsce.MaxDropDownItems = 9; miejsce.Items.AddRange(Ustawienia.Miejsca); miejsce.Items.Add("Własne miejsce"); PokazMiejsce();
         miejsce.SelectedIndexChanged += delegate { if (!wpisuje) ustawMiejsce(miejsce.SelectedIndex); };
         prawa.Controls.Add(miejsce); prawa.Controls.Add(opis);
@@ -303,13 +304,11 @@ class OknoUstawien : Form
 
 #endif
         Button ok = Przycisk("Gotowe", delegate { Close(); }); ok.Margin = new Padding(3, 12, 3, 3);
-#if !PRACA
         Button pomoc = Przycisk("Pomoc", delegate { Close(); if (Pomoc != null) Pomoc(); }); pomoc.Margin = ok.Margin;
         FlowLayoutPanel dol = new FlowLayoutPanel(); dol.AutoSize = true; dol.AutoSizeMode = AutoSizeMode.GrowAndShrink; dol.WrapContents = false; dol.Margin = new Padding(0); dol.Controls.Add(ok); dol.Controls.Add(pomoc); p.Controls.Add(dol);
+#if !PRACA
         Button pulpit = null; pulpit = Przycisk("Dodaj skrót na pulpit", delegate { bool byl; string blad = Skrot.Dodaj(out byl); pulpit.Text = blad != null ? "Nie udało się dodać skrótu" : byl ? "Skrót już jest na pulpicie" : "Skrót dodany"; pulpit.Enabled = false; }); pulpit.Margin = ok.Margin; dol.Controls.Add(pulpit);
         Button akt = Przycisk("Aktualizuj widget", delegate { if (Aktualizuj != null) Aktualizuj(); }); akt.Margin = ok.Margin; dol.Controls.Add(akt); Podpowiedzi.Dodaj(dol);
-#else
-        p.Controls.Add(ok);
 #endif
         AcceptButton = ok; CancelButton = ok;
         Controls.Add(p); Wyglad.Okno(this);
@@ -916,6 +915,19 @@ class Okno : Form
         oknoPorz.Show();
     }
 
+    void PokazPlikiWindows() { PokazPorzadki(OknoPorzadki.Czyszczenie); oknoPorz.PokazPlikiWindows(); }
+
+    // Po naprawie plików Windows pokazuje wynik, jeśli nie widać go w „Porządkach”. W trakcie gry czeka.
+    void KoniecNaprawy()
+    {
+        while (!koniec && PelnyEkran()) Thread.Sleep(5000);
+        Pokaz(delegate
+        {
+            if (NaprawaWindows.Trwa || !tray.Visible || oknoPorz != null && oknoPorz.WidacPlikiWindows) return;
+            bool ok = NaprawaWindows.Udane; new OknoInfo(NaprawaWindows.Krotko, Podpowiedzi.Zlam(NaprawaWindows.Dlugo), "Pokaż wynik", PokazPlikiWindows, ok ? ikonaOkien : ikonaZle, ok).Show();
+        });
+    }
+
     // Raz na uruchomienie widgetu podpowiada sprzątanie, gdy na dysku z Windows robi się ciasno.
     void PodpowiedzSprzatanie(bool malo)
     {
@@ -1054,6 +1066,8 @@ class Okno : Form
             UstawMiejsce, ZmienSkrot, ikonaOkien);
 #if !PRACA
         oknoUst.Pomoc = delegate { PokazPorzadki(OknoPorzadki.Pomoc); }; oknoUst.Aktualizuj = PokazAktualizacje;
+#else
+        oknoUst.Pomoc = PokazPomoc;
 #endif
         oknoUst.FormClosed += delegate { oknoUst = null; Edycja(false); };
         ukryty = false; Edycja(true);
@@ -1065,7 +1079,14 @@ class Okno : Form
     void PokazAktualizacje()
     {
         if (oknoAkt != null) { Wyglad.NaWierzch(oknoAkt); return; }
-        oknoAkt = new OknoAktualizacji(ikonaOkien, delegate { return oknoPorz != null && oknoPorz.Pracuje; }, Close); oknoAkt.FormClosed += delegate { oknoAkt = null; }; oknoAkt.Show();
+        oknoAkt = new OknoAktualizacji(ikonaOkien, delegate { return NaprawaWindows.Trwa || oknoPorz != null && oknoPorz.Pracuje; }, Close); oknoAkt.FormClosed += delegate { oknoAkt = null; }; oknoAkt.Show();
+    }
+#else
+    OknoPomocy oknoPom;
+    void PokazPomoc()
+    {
+        if (oknoPom != null) { Wyglad.NaWierzch(oknoPom); return; }
+        oknoPom = new OknoPomocy(ikonaOkien); oknoPom.FormClosed += delegate { oknoPom = null; }; oknoPom.Show();
     }
 #endif
     bool WlaczSkrot(Keys s)
@@ -1132,6 +1153,7 @@ class Okno : Form
         ToolStripMenuItem akt = new ToolStripMenuItem("Aktualizuj widget…"); akt.Click += delegate { PokazAktualizacje(); };
         m.Opening += delegate { pokaz.Checked = !ukryty; dys.Visible = chory != null; };
 #else
+        ToolStripMenuItem pomoc = new ToolStripMenuItem("Pomoc…"); pomoc.Click += delegate { PokazPomoc(); };
         m.Opening += delegate { pokaz.Checked = !ukryty; };
 #endif
         ToolStripMenuItem ustaw = new ToolStripMenuItem("Ustawienia zegarów…"); ustaw.Font = new Font(ustaw.Font, FontStyle.Bold);
@@ -1145,7 +1167,7 @@ class Okno : Form
 #if !PRACA
         m.Items.AddRange(new ToolStripItem[] { dys, porz, lacze, inf, new ToolStripSeparator(), ustaw, pokaz, pomoc, akt, new ToolStripSeparator(), zamknij });
 #else
-        m.Items.AddRange(new ToolStripItem[] { ustaw, pokaz, new ToolStripSeparator(), zamknij });
+        m.Items.AddRange(new ToolStripItem[] { ustaw, pokaz, pomoc, new ToolStripSeparator(), zamknij });
 #endif
         Wyglad.UbierzMenu(m); ustaw.Font = new Font(m.Font, FontStyle.Bold); tray.ContextMenuStrip = m; tray.Icon = ikonaOk; tray.Text = "Widget stanu komputera"; tray.Visible = true;
         tray.DoubleClick += delegate { PokazUstawienia(); };
@@ -1180,7 +1202,7 @@ class Okno : Form
     {
         base.OnShown(e); Rysuj();
 #if !PRACA
-        Watek(Pomiary); Watek(Siec); if (zrzut == null) { Watek(PilnujDysku); Watek(PilnujAntywirusa); }
+        Watek(Pomiary); Watek(Siec); if (zrzut == null) { Watek(PilnujDysku); Watek(PilnujAntywirusa); NaprawaWindows.Koniec += KoniecNaprawy; }
         if (Program.PoAktualizacji) tray.ShowBalloonTip(5000, "Widget zaktualizowany", "Masz teraz wersję " + NowaWersja.Napis(NowaWersja.Moja) + ".", ToolTipIcon.Info);
         if (zrzut == null && Program.Zwykly && ust.Nowe) { OknoPowitalne pow = new OknoPowitalne(ikonaOkien); pow.FormClosed += delegate { ust.Nowe = false; ust.Zapisz(); }; pow.Show(); }
 #else
@@ -1369,6 +1391,7 @@ static class Program
         if (a.Length == 1 && a[0] == "--punkt-przywracania") { Environment.Exit(PunktPrzywracania.JakoAdministrator()); return; }
         if (a.Length == 2 && a[0] == "--pasek-wiadomosci") { Environment.Exit(Dodatki.PasekJakoAdministrator(a[1])); return; }
         if (a.Length == 3 && a[0] == "--szukanie-w-internecie") { Environment.Exit(Dodatki.SzukanieJakoAdministrator(a[1], a[2])); return; }
+        if (a.Length == 3 && a[0] == "--pliki-windows") { Environment.Exit(NaprawaWindows.JakoAdministrator(a[1], a[2])); return; }
         bool poAkt = a.Length == 2 && a[0] == "--po-aktualizacji"; if (poAkt) NowaWersja.Dokoncz(a[1]);
         // Tryb testowy: --zrzut plik.png [--alarm]
         string zrzut = null; bool alarm = false, auto = poAkt || Array.IndexOf(a, "--autostart") >= 0;

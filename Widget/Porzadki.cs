@@ -341,14 +341,14 @@ class OknoPorzadki : Form
 {
     public const int Przegl = 0, Czyszczenie = 1, Aktual = 2, Zajete = 3, Progr = 4, Dodat = 5, Autost = 6, Pomoc = 7;
     static readonly string[] Zakladki = { "Przegląd", "Czyszczenie", "Aktualizacje", "Co zajmuje miejsce", "Programy", "Dodatki Windows", "Autostart", "Pomoc" };
-    readonly Zakladka[] panele = new Zakladka[8]; bool policzone, usuwam; const int Uszkodz = 8; // druga część strony „Czyszczenie” ma własny znak
-    readonly Praca[] prace = new Praca[9]; readonly string[] opisy = new string[9]; readonly ZnakPracy znak; readonly TabControl dwa = new ZakladkiBezNaglowkow();
+    readonly Zakladka[] panele = new Zakladka[8]; bool policzone, usuwam; const int Uszkodz = 8, PlikiWin = 9; // pozostałe części strony „Czyszczenie” mają własne znaki
+    readonly Praca[] prace = new Praca[10]; readonly string[] opisy = new string[10]; readonly PanelPlikiWindows pliki = new PanelPlikiWindows(); readonly ZnakPracy znak; readonly TabControl dwa = new ZakladkiBezNaglowkow();
     static readonly string[] Nazwy = {
         "Pliki tymczasowe starsze niż 7 dni",
         "Pliki instalacyjne po aktualizacjach NVIDIA",
         "Stare raporty o błędach programów",
-        "Pamięć podręczna grafiki (gry odbudują ją przy uruchomieniu, na początku mogą przycinać)",
-        "Kosz (sprawdź najpierw, czy nie ma tam czegoś potrzebnego)" };
+        "Pamięć podręczna grafiki (gry odbudują ją same)",
+        "Kosz" };
     readonly CheckBox[] pola = new CheckBox[5]; readonly Label[] rozmiary = new Label[5];
     readonly long[] bajty = new long[5];
     readonly FlowLayoutPanel duze = new FlowLayoutPanel(); // duże foldery tymczasowe do osobnego zaznaczenia
@@ -363,7 +363,7 @@ class OknoPorzadki : Form
 
     public OknoPorzadki(Icon ikona)
     {
-        Text = "Porządki  ·  najedź myszą na opcję, żeby zobaczyć, do czego służy"; Icon = ikona; Font = new Font("Segoe UI", 10); TopMost = true;
+        Text = "Porządki"; Icon = ikona; Font = new Font("Segoe UI", 10); TopMost = true;
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
         using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sk = g.DpiX / 96f;
         FlowLayoutPanel p = Kolumna();
@@ -381,7 +381,7 @@ class OknoPorzadki : Form
         p.Controls.Add(t);
         duze.FlowDirection = FlowDirection.TopDown; duze.WrapContents = false; duze.AutoScroll = true; duze.Visible = false; duze.Margin = new Padding(3, 6, 3, 3); p.Controls.Add(duze);
         usun = Guzik("Usuń zaznaczone"); usun.Enabled = false; usun.Click += delegate { Usun(); }; p.Controls.Add(usun);
-        stanCz.AutoSize = true; stanCz.Margin = new Padding(3, 4, 3, 6); stanCz.Text = "Pobranych, dokumentów, zdjęć i gier nie ruszam."; p.Controls.Add(stanCz);
+        stanCz.AutoSize = true; stanCz.Margin = new Padding(3, 4, 3, 6); p.Controls.Add(stanCz);
 
         FlowLayoutPanel cz = p; p = Kolumna();
         FlowLayoutPanel g2 = new FlowLayoutPanel(); g2.AutoSize = true; g2.AutoSizeMode = AutoSizeMode.GrowAndShrink; g2.WrapContents = false; g2.Margin = new Padding(0);
@@ -410,7 +410,7 @@ class OknoPorzadki : Form
         zakladki.SelectedIndexChanged += delegate { aktualizuj.Enabled = Lista.SelectedItems.Count > 0; }; programy.SelectedIndexChanged += delegate { PrzyciskPomin(); };
         PasekZakladek pz = new PasekZakladek(zakladki, sk, Font); pz.Width = zakladki.Width; pz.Margin = new Padding(3, 6, 3, 0); p.Controls.Add(pz); zakladki.Margin = new Padding(3, 0, 3, 3); p.Controls.Add(zakladki);
         stanAkt.AutoSize = true; stanAkt.Margin = new Padding(3, 4, 3, 3);
-        stanAkt.Text = "Sam niczego nie instaluję. Wybierz pozycję z listy i kliknij „Aktualizuj wybrane”."; p.Controls.Add(stanAkt);
+        stanAkt.Text = "Wybierz pozycję z listy i kliknij „Aktualizuj wybrane”."; p.Controls.Add(stanAkt);
         FlowLayoutPanel g3 = new FlowLayoutPanel(); g3.AutoSize = true; g3.AutoSizeMode = AutoSizeMode.GrowAndShrink; g3.WrapContents = false; g3.Margin = new Padding(0);
         Label gdzie = new Label(); gdzie.AutoSize = true; gdzie.Text = "Sterowniki sprawdzisz też tu:"; gdzie.Anchor = AnchorStyles.Left;
         g3.Controls.Add(gdzie); g3.Controls.Add(wu);
@@ -421,8 +421,8 @@ class OknoPorzadki : Form
         foreach (string n in Zakladki) { TabPage z = new TabPage(n); z.UseVisualStyleBackColor = true; glowne.TabPages.Add(z); }
         Zakladka a = new Zakladka(), b = new Zakladka(); b.Controls.Add(p);
         dwa.Dock = DockStyle.Fill; a.Padding = new Padding((int)(8 * sk)); a.Controls.Add(dwa); cz.Location = new Point((int)(8 * sk), (int)(6 * sk));
-        foreach (string n in new string[] { "Zbędne pliki", "Uszkodzone pliki" }) { TabPage z = new TabPage(n); z.UseVisualStyleBackColor = true; z.AutoScroll = true; dwa.TabPages.Add(z); }
-        PasekZakladek pd = new PasekZakladek(dwa, sk, Font); pd.Dock = DockStyle.Top; a.Controls.Add(pd); dwa.TabPages[0].Controls.Add(cz); PanelUszkodzone uszk = new PanelUszkodzone(); uszk.Postep = delegate(Praca x, string y) { Zglos(Uszkodz, x, y); }; dwa.TabPages[1].Controls.Add(uszk); dwa.SelectedIndexChanged += delegate { Znak(); };
+        foreach (string n in new string[] { "Zbędne pliki", "Uszkodzone pliki", "Pliki Windows" }) { TabPage z = new TabPage(n); z.UseVisualStyleBackColor = true; z.AutoScroll = true; dwa.TabPages.Add(z); }
+        PasekZakladek pd = new PasekZakladek(dwa, sk, Font); pd.Dock = DockStyle.Top; a.Controls.Add(pd); dwa.TabPages[0].Controls.Add(cz); PanelUszkodzone uszk = new PanelUszkodzone(); uszk.Postep = delegate(Praca x, string y) { Zglos(Uszkodz, x, y); }; dwa.TabPages[1].Controls.Add(uszk); pliki.Postep = delegate(Praca x, string y) { Zglos(PlikiWin, x, y); }; dwa.TabPages[2].Controls.Add(pliki); dwa.SelectedIndexChanged += delegate { Znak(); };
         glowne.TabPages[Czyszczenie].Controls.Add(a); glowne.TabPages[Aktual].Controls.Add(b);
         glowne.TabPages[Zajete].Controls.Add(miejsca = new PanelMiejsca(sk, Font)); miejsca.Postep = delegate(Praca x, string y) { Zglos(Zajete, x, y); };
         // Stały rozmiar, żeby okno nie skakało przy zmianie zakładki. Na małym ekranie zakładki się przewijają.
@@ -452,12 +452,15 @@ class OknoPorzadki : Form
     void Tytul(int nr) { menu.Wybrany = nr; tytul.Text = Zakladki[nr]; podtytul.Text = Podpowiedzi.Zakladki[nr]; Znak(); }
 
     // Strona zgłasza, że pracuje albo skończyła. Może to zrobić także wtedy, gdy widać inną.
-    void Zglos(int nr, Praca p, string s) { prace[nr] = p; opisy[nr] = s; int m = nr == Uszkodz ? Czyszczenie : nr; if (p == Praca.Brak || Widoczna != nr) menu.Oznacz(m, p); Znak(); }
-    int Widoczna { get { return menu.Wybrany == Czyszczenie && dwa.SelectedIndex == 1 ? Uszkodz : menu.Wybrany; } }
+    void Zglos(int nr, Praca p, string s) { prace[nr] = p; opisy[nr] = s; int m = Strona(nr); if (p == Praca.Brak || Widoczna != nr) menu.Oznacz(m, p); Znak(); }
+    static int Strona(int nr) { return nr == Uszkodz || nr == PlikiWin ? Czyszczenie : nr; }
+    int Widoczna { get { return menu.Wybrany != Czyszczenie ? menu.Wybrany : dwa.SelectedIndex == 1 ? Uszkodz : dwa.SelectedIndex == 2 ? PlikiWin : Czyszczenie; } }
+    public bool WidacPlikiWindows { get { return Widoczna == PlikiWin && WindowState != FormWindowState.Minimized; } }
+    public void PokazPlikiWindows() { Pokaz(Czyszczenie); dwa.SelectedIndex = 2; }
     void Znak()
     {
-        int nr = Widoczna; znak.Ustaw(prace[nr], opisy[nr]); int m = menu.Wybrany, drugi = nr == Uszkodz ? Czyszczenie : nr == Czyszczenie ? Uszkodz : nr;
-        menu.Oznacz(m, prace[nr] == Praca.Trwa || prace[drugi] == Praca.Trwa ? Praca.Trwa : Praca.Brak); // wynik tej strony widać u góry
+        int nr = Widoczna; znak.Ustaw(prace[nr], opisy[nr]); int m = menu.Wybrany; bool trwa = false; for (int i = 0; i < prace.Length; i++) trwa |= Strona(i) == m && prace[i] == Praca.Trwa;
+        menu.Oznacz(m, trwa ? Praca.Trwa : Praca.Brak); // wynik tej strony widać u góry
     }
 
     Zakladka Nowa(int nr)
@@ -480,7 +483,7 @@ class OknoPorzadki : Form
     }
 
     protected override void OnActivated(EventArgs e) { base.OnActivated(e); int nr = glowne.SelectedIndex; if (nr >= 0 && panele[nr] != null) panele[nr].Powrot(); }
-    protected override void OnShown(EventArgs e) { base.OnShown(e); Wyglad.NaWierzch(this); Wejdz(); }
+    protected override void OnShown(EventArgs e) { base.OnShown(e); Wyglad.NaWierzch(this); Wejdz(); IntPtr h = pliki.Handle; pliki.Pokaz(); } // uchwyt od razu, żeby postęp naprawy było widać także z innych stron
 
     Label Naglowek(string s) { Label l = new Label(); l.Text = s; l.AutoSize = true; l.Font = new Font(Font, FontStyle.Bold); l.Margin = new Padding(3, 8, 3, 4); return l; }
     ListView NowaLista(string[] kol, int[] sz)
@@ -557,7 +560,7 @@ class OknoPorzadki : Form
         foreach (DuzyElement e in wielkie) opis += "\n• " + e.Sciezka + ": " + Smieci.Rozmiar(e.Bajty);
         if (co.Count == 0 && wielkie.Count == 0) return;
         bool kosz = co.Contains(4), grozne = kosz || wielkie.Count > 0;
-        if (!Pytanie.Zadaj(this, "Porządki", grozne ? "Uwaga, tych plików nie odzyskasz" : "Usunąć zbędne pliki?", (grozne ? "Zostaną usunięte na zawsze:" : "Programy odtworzą je same, gdy będą potrzebne:") + opis + (kosz ? "\n\nZnikną też zdjęcia i dokumenty, które leżą w Koszu. Zajrzyj do niego najpierw." : ""),
+        if (!Pytanie.Zadaj(this, "Porządki", grozne ? "Uwaga, tych plików nie odzyskasz" : "Usunąć zbędne pliki?", (grozne ? "Zostaną usunięte na zawsze:" : "Programy odtworzą je same, gdy będą potrzebne:") + opis + (kosz ? "\n\nZnikną też zdjęcia i dokumenty, które leżą w Koszu." : ""),
             "Usuń", grozne ? "Sprawdziłem, nic z tego nie jest mi potrzebne" : null)) return;
         usuwam = zajete = true; Przycisk(); foreach (CheckBox c in pola) c.Enabled = false; duze.Enabled = false; stanCz.Text = "Usuwam…"; Zglos(Czyszczenie, Praca.Trwa, "Usuwam, nie zamykaj okna…");
         Watek(delegate

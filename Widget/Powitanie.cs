@@ -55,7 +55,7 @@ class OknoPowitalne : Form
             bool byl; string blad = skrot.Checked ? Skrot.Dodaj(out byl) : null;
             try { if (start.Checked) StartZWindows.Ustaw(true); } catch (Exception e) { blad = e.Message; }
             if (blad == null) { Close(); return; }
-            skrot.Checked = start.Checked = false; stan.ForeColor = Color.Firebrick; stan.Text = "Nie udało się: " + blad + " Kliknij „Gotowe”, żeby zamknąć to okno.";
+            skrot.Checked = start.Checked = false; stan.ForeColor = Color.Firebrick; stan.Text = "Nie udało się: " + blad;
         };
         p.Controls.Add(skrot); p.Controls.Add(start); p.Controls.Add(stan); p.Controls.Add(ok); Controls.Add(p); AcceptButton = ok; Wyglad.Okno(this); Podpowiedzi.Dodaj(p);
     }

@@ -1,4 +1,4 @@
-﻿// Zakładka „Dodatki Windows”: aplikacje ze sklepu i dorzucane przez Windows (gry, Xbox, Cortana) oraz przełączniki paska wiadomości, propozycji i szukania w internecie.
+﻿// Zakładka „Dodatki Windows”: aplikacje ze sklepu i dorzucane przez Windows (gry, Xbox, Cortana) oraz zakładka „Uciążliwe ustawienia” (Uciazliwe.cs).
 // Nic nie jest zaznaczone z góry, a rzeczy potrzebnych systemowi na liście nie ma.
 using System;
 using System.Collections.Generic;
@@ -140,7 +140,8 @@ static class Dodatki
     }
 
     // Pasek z pogodą: Windows nie pozwala programom zmieniać ustawienia użytkownika, więc używam oficjalnej zasady dla całego komputera.
-    static bool Jedenastka { get { int b; using (RegistryKey r = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) return r != null && int.TryParse(Convert.ToString(r.GetValue("CurrentBuildNumber")), out b) && b >= 22000; } }
+    public static int Budowa { get { int b = 0; using (RegistryKey r = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) if (r != null) int.TryParse(Convert.ToString(r.GetValue("CurrentBuildNumber")), out b); return b; } }
+    static bool Jedenastka { get { return Budowa >= 22000; } }
     static string KluczPaska { get { return Jedenastka ? @"SOFTWARE\Policies\Microsoft\Dsh" : @"SOFTWARE\Policies\Microsoft\Windows\Windows Feeds"; } }
     static string WartoscPaska { get { return Jedenastka ? "AllowNewsAndInterests" : "EnableFeeds"; } }
     const string Zaawansowane = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
@@ -195,51 +196,32 @@ static class Dodatki
 
 class PanelDodatki : Zakladka
 {
-    readonly ListView lista = new ListView(); readonly Label stan = new Label(); readonly CheckBox pasek = new CheckBox(), dogrywanie = new CheckBox(), propozycje = new CheckBox(), szukanie = new CheckBox(), ryzykowne = new CheckBox();
+    readonly ListView lista = new ListView(); readonly Label stan = new Label(); readonly CheckBox ryzykowne = new CheckBox(); readonly TabControl karty = new ZakladkiBezNaglowkow(); readonly PanelUciazliwe uciazliwe = new PanelUciazliwe();
     readonly Button usun, sklep, odswiez; List<Dodatek> dodatki = new List<Dodatek>(); bool laduje, zajete, bylSklep, usuwam; public override bool Pracuje { get { return usuwam; } }
 
     public PanelDodatki()
     {
-        FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink; p.Location = new Point(14, 14);
+        FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink; p.Location = new Point((int)(8 * sk), (int)(6 * sk));
 
-        p.Controls.Add(Napis("Zaznacz to, czego nikt nie używa. Nie ma tu części Windows i sterowników, bo ich nie wolno usuwać.", false));
+        p.Controls.Add(Napis("Części Windows i sterowników nie ma na tej liście."));
         lista.View = View.Details; lista.CheckBoxes = true; lista.FullRowSelect = true; lista.HideSelection = false; lista.MultiSelect = false; lista.ShowItemToolTips = true; lista.HeaderStyle = ColumnHeaderStyle.Nonclickable;
-        lista.Size = new Size((int)(780 * sk), (int)(290 * sk)); lista.Columns.Add("Aplikacja", (int)(320 * sk)); lista.Columns.Add("Uwagi", (int)(435 * sk));
+        lista.Size = new Size((int)(780 * sk), (int)(410 * sk)); lista.Columns.Add("Aplikacja", (int)(320 * sk)); lista.Columns.Add("Uwagi", (int)(435 * sk));
         lista.ItemCheck += delegate(object o, ItemCheckEventArgs e) { if (!laduje && ((Dodatek)lista.Items[e.Index].Tag).Grupa >= 3) e.NewValue = CheckState.Unchecked; };
         lista.ItemChecked += delegate { if (!laduje) Przyciski(); }; lista.SelectedIndexChanged += delegate { Przyciski(); }; p.Controls.Add(lista);
         FlowLayoutPanel g1 = new FlowLayoutPanel(); g1.AutoSize = true; g1.AutoSizeMode = AutoSizeMode.GrowAndShrink; g1.WrapContents = false; g1.Margin = new Padding(0, 4, 0, 0);
         usun = Guzik("Odinstaluj zaznaczone"); usun.Click += delegate { Odinstaluj(); }; sklep = Guzik("Pokaż w sklepie"); sklep.Click += delegate { Sklep(); };
         odswiez = Guzik("Odśwież"); odswiez.Click += delegate { Wczytaj(null); };
         g1.Controls.Add(usun); g1.Controls.Add(sklep); g1.Controls.Add(odswiez); ryzykowne.AutoSize = true; ryzykowne.Anchor = AnchorStyles.Left; ryzykowne.Margin = new Padding(14, 3, 3, 3); ryzykowne.Text = "Pokaż też ryzykowne"; ryzykowne.CheckedChanged += delegate { Wypelnij(); }; g1.Controls.Add(ryzykowne); p.Controls.Add(g1);
-        Label n = Napis("Uciążliwe ustawienia Windows (bez ptaszka = wyłączone)", true); n.Margin = new Padding(3, 12, 3, 4); p.Controls.Add(n);
-        Przelacznik(p, pasek, NazwaPaska, delegate { ZmienPasek(); });
-        Przelacznik(p, dogrywanie, "Samodzielne dogrywanie aplikacji i gier", delegate { Dodatki.Dogrywanie = dogrywanie.Checked; });
-        Przelacznik(p, propozycje, "Propozycje aplikacji w menu Start", delegate { Dodatki.Propozycje = propozycje.Checked; });
-        Przelacznik(p, szukanie, "Szukanie w internecie w wyszukiwarce Windows", delegate { bool wl = szukanie.Checked; Dodatki.UstawSzukanie(wl); stan.Text = "Szukanie w internecie: " + (wl ? "włączone" : "wyłączone, wyszukiwarka szuka tylko na komputerze") + ". Zmiana zadziała po ponownym uruchomieniu komputera."; });
         stan.AutoSize = true; stan.MaximumSize = new Size((int)(775 * sk), 0); stan.Margin = new Padding(3, 8, 3, 3); stan.UseMnemonic = false; p.Controls.Add(stan);
-        Controls.Add(p); Przelaczniki(); Przyciski();
+        AutoScroll = false; Padding = new Padding((int)(8 * sk)); karty.Dock = DockStyle.Fill; Controls.Add(karty);
+        foreach (string n in new string[] { "Aplikacje", "Uciążliwe ustawienia" }) { TabPage z = new TabPage(n); z.UseVisualStyleBackColor = true; z.AutoScroll = true; karty.TabPages.Add(z); }
+        PasekZakladek pk = new PasekZakladek(karty, sk, Font); pk.Dock = DockStyle.Top; Controls.Add(pk); karty.TabPages[0].Controls.Add(p); karty.TabPages[1].Controls.Add(uciazliwe); Przyciski();
     }
 
-    Label Napis(string s, bool gruby) { Label l = new Label(); l.AutoSize = true; l.Text = s; l.Margin = new Padding(3, 3, 3, 4); if (gruby) l.Font = new Font(Font, FontStyle.Bold); return l; }
+    static Label Napis(string s) { Label l = new Label(); l.AutoSize = true; l.Text = s; l.Margin = new Padding(3, 3, 3, 4); return l; }
     static Button Guzik(string s) { Button b = new Button(); b.Text = s; b.AutoSize = true; b.Padding = new Padding(8, 2, 8, 2); return b; }
-    void Przelacznik(FlowLayoutPanel p, CheckBox c, string s, MethodInvoker f)
-    {
-        c.Text = s; c.AutoSize = true; p.Controls.Add(c);
-        c.CheckedChanged += delegate { if (laduje) return; try { f(); if (c != pasek && c != szukanie) stan.Text = s + ": " + (c.Checked ? "włączone." : "wyłączone."); } catch (Exception e) { stan.Text = "Nie udało się: " + e.Message; } Przelaczniki(); };
-    }
-
-    const string NazwaPaska = "Pasek z pogodą i wiadomościami";
-    void Przelaczniki() { laduje = true; try { bool jest = Dodatki.PasekJest; pasek.Enabled = jest; pasek.Text = NazwaPaska + (jest ? "" : " (nie ma go na tym komputerze)"); pasek.Checked = jest && Dodatki.Pasek && !Dodatki.PasekUkrytyRecznie; dogrywanie.Checked = Dodatki.Dogrywanie; propozycje.Checked = Dodatki.Propozycje; szukanie.Checked = Dodatki.Szukanie; } catch { } laduje = false; }
-
-    void ZmienPasek()
-    {
-        bool wl = pasek.Checked;
-        if (wl && Dodatki.Pasek) { stan.Text = "Pasek jest ukryty w ustawieniach Windows. " + Dodatki.GdzieWlaczycPasek; return; }
-        Dodatki.UstawPasek(wl); stan.Text = "Pasek z pogodą: " + (wl ? "włączony" : "wyłączony") + ". Zmiana będzie widoczna po ponownym uruchomieniu komputera.";
-    }
-
     public override void Otwarto() { Wczytaj(null); }
-    public override void Powrot() { if (bylSklep && !zajete) { bylSklep = false; Wczytaj(null); } } // po powrocie ze sklepu lista mogła się zmienić
+    public override void Powrot() { uciazliwe.Odswiez(); if (bylSklep && !zajete) { bylSklep = false; Wczytaj(null); } } // po powrocie ze sklepu lista mogła się zmienić
     void Ui(MethodInvoker f) { try { if (!IsDisposed) BeginInvoke(f); } catch { } }
     static void Watek(ThreadStart f) { Thread t = new Thread(f); t.IsBackground = true; t.SetApartmentState(ApartmentState.STA); t.Start(); }
 
@@ -249,7 +231,7 @@ class PanelDodatki : Zakladka
         Watek(delegate
         {
             List<Dodatek> l = null; string blad = null; try { l = Dodatki.Lista(); } catch (Exception e) { blad = e.Message; }
-            Ui(delegate { if (l != null) dodatki = l; zajete = false; Wypelnij(); Przelaczniki(); stan.Text = blad != null ? "Nie udało się wczytać listy: " + blad : komunikat ?? "Zaznacz aplikacje i kliknij „Odinstaluj zaznaczone”."; Zglos(blad != null ? Praca.Blad : Praca.Gotowe, blad != null ? "Nie udało się, powód jest na dole" : "Gotowe"); });
+            Ui(delegate { if (l != null) dodatki = l; zajete = false; Wypelnij(); stan.Text = blad != null ? "Nie udało się wczytać listy: " + blad : komunikat ?? "Zaznacz aplikacje i kliknij „Odinstaluj zaznaczone”."; Zglos(blad != null ? Praca.Blad : Praca.Gotowe, blad != null ? "Nie udało się, powód jest na dole" : "Gotowe"); });
         });
     }
 
