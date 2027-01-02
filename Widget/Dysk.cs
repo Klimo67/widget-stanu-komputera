@@ -235,6 +235,8 @@ static class Zdrowie
     public static ulong ZnaneBledy(StanDysku s) { ulong b; return ulong.TryParse(Pobierz("bledy" + s.Nr), out b) ? b : 0; }
     public static bool DzisOstrzezono { get { return !Test && Pobierz("dzien") == DateTime.Now.ToString("yyyy-MM-dd"); } }
     public static void ZapiszDzien() { Wpisz("dzien", DateTime.Now.ToString("yyyy-MM-dd")); }
+    public static bool DzisAntywirus { get { return Pobierz("antywirus") == DateTime.Now.ToString("yyyy-MM-dd"); } }
+    public static void ZapiszAntywirus() { Wpisz("antywirus", DateTime.Now.ToString("yyyy-MM-dd")); }
     public static void ZapiszBledy(StanDysku s) { Wpisz("bledy" + s.Nr, s.Bledy.ToString()); }
 }
 
@@ -247,11 +249,11 @@ class OknoInfo : Form
         FormBorderStyle = FormBorderStyle.FixedDialog; AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
         StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14);
         FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.Location = new Point(14, 14);
-        Label a = new Label(); a.Text = tytul; a.AutoSize = true; a.Font = new Font("Segoe UI", 12, FontStyle.Bold); a.ForeColor = Color.Firebrick; a.Margin = new Padding(3, 3, 3, 8);
+        Label a = new Label(); a.Text = tytul; a.AutoSize = true; a.Font = new Font("Segoe UI", 14, FontStyle.Bold); a.ForeColor = Color.Firebrick; a.Margin = new Padding(3, 3, 3, 8);
         Label b = new Label(); b.Text = tekst; b.AutoSize = true; b.Margin = new Padding(3, 3, 3, 12);
         Button g = new Button(); g.Text = guzik; g.AutoSize = true; g.Padding = new Padding(8, 2, 8, 2);
         g.Click += delegate { Close(); akcja(); };
-        p.Controls.Add(a); p.Controls.Add(b); p.Controls.Add(g); Controls.Add(p);
+        p.Controls.Add(a); p.Controls.Add(b); p.Controls.Add(g); Controls.Add(p); Wyglad.Okno(this);
     }
     protected override bool ShowWithoutActivation { get { return true; } }
 }
@@ -263,7 +265,7 @@ class PanelMiejsca : Panel
     readonly Label gdzie = new Label(), stan = new Label(), zdrowie = new Label();
     readonly ListView lista = new ListView();
     readonly System.Windows.Forms.Timer zegar = new System.Windows.Forms.Timer();
-    Skaner skaner; Miejsce korzen, tu; bool liczy, gotowe;
+    Skaner skaner; Miejsce korzen, tu; bool liczy, gotowe; public Action<Praca, string> Postep; void Zglos(Praca p, string s) { if (Postep != null) Postep(p, s); }
 
     public PanelMiejsca(float sk, Font f)
     {
@@ -321,7 +323,7 @@ class PanelMiejsca : Panel
         if (dysk.SelectedItem == null) return;
         if (skaner != null) skaner.Stop = true; // zmiana dysku w trakcie liczenia
         string d = dysk.SelectedItem + "\\"; Skaner s = skaner = new Skaner();
-        gotowe = liczy = true; korzen = tu = null; policz.Enabled = false; Wypelnij(); stan.Text = "Liczę…"; zegar.Start();
+        gotowe = liczy = true; korzen = tu = null; policz.Enabled = false; Wypelnij(); stan.Text = "Liczę…"; Zglos(Praca.Trwa, "Liczę pliki na dysku " + dysk.SelectedItem + "…"); zegar.Start();
         Thread w = new Thread((ThreadStart)delegate
         {
             Miejsce m = null; string blad = "";
@@ -336,8 +338,8 @@ class PanelMiejsca : Panel
     {
         if (s != skaner) return;
         liczy = false; zegar.Stop(); policz.Enabled = true;
-        if (m == null) { stan.Text = "Nie udało się policzyć: " + blad; return; }
-        korzen = tu = m; Wypelnij();
+        if (m == null) { stan.Text = "Nie udało się policzyć: " + blad; Zglos(Praca.Blad, "Nie udało się, powód jest na dole"); return; }
+        korzen = tu = m; Wypelnij(); Zglos(Praca.Gotowe, "Gotowe");
         string t = "Kliknij dwa razy folder, żeby wejść do środka.";
         try { DriveInfo i = new DriveInfo(d); t = "Zajęte " + Smieci.Rozmiar(i.TotalSize - i.TotalFreeSpace) + " z " + Smieci.Rozmiar(i.TotalSize) + ". " + t;
             if (m.Bajty > i.TotalSize - i.TotalFreeSpace) t += "\nFolder Windows zajmuje naprawdę mniej, bo część jego plików liczy się podwójnie."; } catch { }

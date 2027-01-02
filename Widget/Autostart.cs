@@ -1,4 +1,4 @@
-﻿// Okno „Autostart”: co uruchamia się razem z Windows, wyłączanie tego i zamykanie od razu.
+﻿// Zakładka „Autostart”: co uruchamia się razem z Windows, wyłączanie tego i zamykanie od razu.
 // Wpisy nie są kasowane, tylko oznaczane jako wyłączone, tak jak robi to Menedżer zadań.
 using System;
 using System.Collections.Generic;
@@ -103,6 +103,11 @@ static class Start
         try { ZeSklepu(l); } catch { }
         try { dynamic s = Harmonogram(); Zadania(s.GetFolder("\\"), l); } catch { }
         foreach (WpisStartu w in l) Doradz(w);
+        foreach (string av in Powiazania.Antywirusy()) // także te, których nazwy nie znam
+        {
+            string f; try { f = Path.GetDirectoryName(av); } catch { continue; } if (f.Split((char)92).Length < 3) continue;
+            foreach (WpisStartu w in l) if (w.Plik != "" && WFolderze(w.Plik, f)) { w.Zostaw = true; w.Uwagi = "Zostaw: antywirus"; }
+        }
         Uruchomione(l);
         foreach (WpisStartu w in l) if (w.Zostaw && !w.Wlaczony && w.Pidy.Count == 0) { w.Zostaw = false; w.Uwagi = ""; }
         l.Sort(delegate(WpisStartu a, WpisStartu b)
@@ -139,6 +144,17 @@ static class Start
                             w.Nazwa = Tekst(info[1], info[2]) ?? p.Split('_')[0]; l.Add(w);
                         }
             }
+    }
+
+    public static bool JestPakiet(string nazwa)
+    {
+        using (RegistryKey r = Registry.CurrentUser.OpenSubKey(Sklep + @"Repository\Packages"))
+            return r == null || Array.Exists(r.GetSubKeyNames(), delegate(string n) { return n.StartsWith(nazwa + "_", StringComparison.OrdinalIgnoreCase); });
+    }
+
+    public static string NazwaPakietu(string pelna)
+    {
+        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Sklep + @"Repository\Packages\" + pelna)) return k == null ? null : Tekst(k.GetValue("DisplayName") as string, pelna); } catch { return null; }
     }
 
     // Nazwa aplikacji ze sklepu bywa odnośnikiem do tekstu w jej plikach.
@@ -184,9 +200,14 @@ static class Start
     {
         string s = (w.Nazwa + " " + w.Klucz + " " + w.Plik).ToLowerInvariant();
         string[,] rady = {
+            // Antywirusy po folderze programu, bo same nazwy (np. "eset") trafiają się też w innych słowach.
+            { @"\avast software\avast\", "Zostaw: antywirus" }, { @"\avg\antivirus\", "Zostaw: antywirus" }, { @"\eset\", "Zostaw: antywirus" }, { @"\bitdefender\", "Zostaw: antywirus" },
+            { @"\kaspersky lab\", "Zostaw: antywirus" }, { @"\avira\", "Zostaw: antywirus" }, { @"\mcafee\", "Zostaw: antywirus" }, { @"\norton", "Zostaw: antywirus" }, { @"\malwarebytes\", "Zostaw: antywirus" },
             { "securityhealth", "Zostaw: zabezpieczenia Windows" }, { "rtkaud", "Zostaw: dźwięk" }, { "realtek", "Zostaw: dźwięk" },
             { "lightstudio", "Światełka, można wyłączyć" }, { "omenoverlay", "Nakładka w grach, niepotrzebna" }, { "claudestartup", "Zamknięcie przerwie pracę Claude" },
-            { "omen", "Zostaw: sterowanie laptopem" }, { "widgetstanu", "To ten widget" }, { "synaptics", "Zostaw: touchpad" },
+            { "omen", "Zostaw: sterowanie laptopem" }, { "widgetstanu", "To ten widget" }, { "synaptics", "Zostaw: touchpad" }, { "elantech", "Zostaw: touchpad" }, { "etdctrl", "Zostaw: touchpad" }, { "dolby", "Zostaw: dźwięk" },
+            { @"\acronis\", "Zostaw: kopie zapasowe" }, { @"\veeam\", "Zostaw: kopie zapasowe" }, { @"\macrium\", "Zostaw: kopie zapasowe" }, { "veracrypt", "Zostaw: zaszyfrowane pliki" }, { "procertum", "Zostaw: podpis elektroniczny" }, { "szafir", "Zostaw: podpis elektroniczny" }, { "simplysign", "Zostaw: podpis elektroniczny" },
+            { "forticlient", "Zostaw: połączenie z siecią firmy" }, { "anyconnect", "Zostaw: połączenie z siecią firmy" }, { @"\lenovo\", "Zostaw: sterowanie laptopem" }, { @"\dell\", "Zostaw: sterowanie laptopem" }, { @"\asus\", "Zostaw: sterowanie laptopem" }, { @"\acer\", "Zostaw: sterowanie laptopem" }, { @"\msi\", "Zostaw: sterowanie laptopem" }, { @"\hp\", "Zostaw: sterowanie laptopem" },
             { "endorfy", "Podświetlenie i makra klawiatury" }, { "keepass", "Można wyłączyć, tylko przyspiesza start KeePass" },
             { "powertoys", "Wyłącz, jeśli nie używasz jego skrótów" }, { "commandpalette", "Wyłącz, jeśli nie używasz" },
             { "onedrive", "Wyłącz, jeśli nie używasz chmury" }, { "steam", "Można wyłączyć" }, { "epic", "Można wyłączyć" }, { "gog", "Można wyłączyć" },
@@ -296,20 +317,16 @@ static class Start
     }
 }
 
-class OknoAutostart : Form
+class PanelAutostart : Zakladka
 {
     readonly ListView lista = new ListView(); readonly Label stan = new Label(), opis = new Label();
-    readonly Button zamknij, oba; bool laduje, zajete; readonly float sk;
+    readonly Button zamknij, oba; bool laduje, zajete; readonly CheckBox ryzykowne = new CheckBox(); List<WpisStartu> wpisy = new List<WpisStartu>();
 
-    public OknoAutostart(Icon ikona)
+    public PanelAutostart()
     {
-        Text = "Autostart"; Icon = ikona; Font = new Font("Segoe UI", 10); TopMost = true;
-        AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false;
-        StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14);
-        using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sk = g.DpiX / 96f;
         FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false;
         p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink; p.Location = new Point(14, 14);
-        Label n = new Label(); n.AutoSize = true; n.Font = new Font(Font, FontStyle.Bold); n.Text = "Co uruchamia się razem z Windows"; n.Margin = new Padding(3, 3, 3, 4); p.Controls.Add(n);
+        
         opis.AutoSize = true; opis.Margin = new Padding(3, 0, 3, 6);
         opis.Text = "Ptaszek = włącza się przy starcie. Odznacz, żeby wyłączyć. Niczego nie kasuję, więc zawsze można włączyć z powrotem."; p.Controls.Add(opis);
         lista.View = View.Details; lista.CheckBoxes = true; lista.FullRowSelect = true; lista.HideSelection = false; lista.MultiSelect = false; lista.ShowItemToolTips = true;
@@ -321,13 +338,13 @@ class OknoAutostart : Form
         zamknij = Guzik("Zamknij teraz"); zamknij.Click += delegate { Zrob(false); };
         oba = Guzik("Wyłącz z autostartu i zamknij"); oba.Click += delegate { Zrob(true); };
         Button od = Guzik("Odśwież"); od.Click += delegate { Wczytaj(null); };
-        g2.Controls.Add(oba); g2.Controls.Add(zamknij); g2.Controls.Add(od); p.Controls.Add(g2);
+        g2.Controls.Add(oba); g2.Controls.Add(zamknij); g2.Controls.Add(od); ryzykowne.AutoSize = true; ryzykowne.Anchor = AnchorStyles.Left; ryzykowne.Margin = new Padding(14, 3, 3, 3); ryzykowne.Text = "Pokaż też ryzykowne"; ryzykowne.CheckedChanged += delegate { Wypelnij(); }; g2.Controls.Add(ryzykowne); p.Controls.Add(g2);
         stan.AutoSize = true; stan.MaximumSize = new Size((int)(780 * sk), 0); stan.Margin = new Padding(3, 4, 3, 3); stan.Text = "Wczytuję…"; p.Controls.Add(stan);
         Controls.Add(p); Przyciski();
     }
 
     static Button Guzik(string s) { Button b = new Button(); b.Text = s; b.AutoSize = true; b.Padding = new Padding(8, 2, 8, 2); return b; }
-    protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); TopMost = false; Wczytaj(null); }
+    public override void Otwarto() { Wczytaj(null); }
     void Ui(MethodInvoker f) { try { if (!IsDisposed) BeginInvoke(f); } catch { } }
     void Watek(ThreadStart f) { Thread t = new Thread(f); t.IsBackground = true; t.SetApartmentState(ApartmentState.STA); t.Start(); }
     static bool WSystemie(string p) { return p.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\", StringComparison.OrdinalIgnoreCase); }
@@ -342,29 +359,39 @@ class OknoAutostart : Form
 
     void Wczytaj(string komunikat)
     {
-        zajete = true; Przyciski(); if (komunikat == null) stan.Text = "Wczytuję…";
+        zajete = true; Przyciski(); if (komunikat == null) stan.Text = "Wczytuję…"; Zglos(Praca.Trwa, "Wczytuję listę…");
         Watek(delegate
         {
             List<WpisStartu> l = null; string blad = null; try { l = Start.Lista(); } catch (Exception e) { blad = e.Message; }
             Ui(delegate
             {
-                laduje = true; lista.BeginUpdate(); lista.Items.Clear(); int wl = 0;
-                if (l != null) foreach (WpisStartu w in l)
-                {
-                    ListViewItem i = new ListViewItem(new string[] { w.Nazwa, w.Klucz == "WidgetStanu" ? "tak" : WSystemie(w.Plik) ? "część Windows" : w.Pidy.Count == 0 ? "nie" : "tak, " + w.Pamiec / 1048576 + " MB", w.Uwagi });
-                    i.Checked = w.Wlaczony; i.Tag = w; i.ToolTipText = w.Nazwa + "\n" + w.Klucz + (w.Plik != "" ? "\n" + w.Plik : "");
-                    if (w.Zostaw) i.ForeColor = Color.Gray; if (w.Wlaczony) wl++; lista.Items.Add(i);
-                }
-                lista.EndUpdate(); laduje = false; zajete = false; Przyciski();
-                stan.Text = blad != null ? "Nie udało się wczytać listy: " + blad : (komunikat != null ? komunikat + "\n" : "") + "Włączone przy starcie: " + wl + " z " + lista.Items.Count + ".";
+                if (l != null) wpisy = l; zajete = false; Wypelnij(); int wl = wpisy.FindAll(delegate(WpisStartu w) { return w.Wlaczony; }).Count;
+                stan.Text = blad != null ? "Nie udało się wczytać listy: " + blad : (komunikat != null ? komunikat + "\n" : "") + "Włączone przy starcie: " + wl + " z " + wpisy.Count + "."; Zglos(blad != null ? Praca.Blad : Praca.Gotowe, blad != null ? "Nie udało się, powód jest na dole" : "Gotowe");
             });
         });
     }
 
+    static bool Systemowy(WpisStartu w) { return w.Klucz != "WidgetStanu" && WSystemie(w.Plik) && File.Exists(w.Plik); }
+    // Groźne jest wyłączenie, więc wyłączone wpisy widać zawsze, żeby dało się je włączyć z powrotem.
+    static bool Ryzykowny(WpisStartu w) { return w.Wlaczony && (w.Zostaw || Systemowy(w)); }
+
+    void Wypelnij()
+    {
+        laduje = true; lista.BeginUpdate(); lista.Items.Clear(); int ukryte = 0;
+        foreach (WpisStartu w in wpisy)
+        {
+            bool r = Ryzykowny(w); if (r) { ukryte++; if (!ryzykowne.Checked) continue; }
+            ListViewItem i = new ListViewItem(new string[] { w.Nazwa, w.Klucz == "WidgetStanu" ? "tak" : WSystemie(w.Plik) ? "część Windows" : w.Pidy.Count == 0 ? "nie" : "tak, " + w.Pamiec / 1048576 + " MB", r ? "Ryzykowne: " + (w.Uwagi.StartsWith("Zostaw: ") ? w.Uwagi.Substring(8) : "część Windows") : w.Uwagi });
+            i.Checked = w.Wlaczony; i.Tag = w; i.ToolTipText = w.Nazwa + "\n" + w.Klucz + (w.Plik != "" ? "\n" + w.Plik : ""); if (r) i.ForeColor = Color.Firebrick; lista.Items.Add(i);
+        }
+        lista.EndUpdate(); laduje = false; ryzykowne.Text = "Pokaż też ryzykowne (" + ukryte + ")"; Przyciski();
+    }
+
     bool Pewny(WpisStartu w)
     {
-        return !w.Zostaw || MessageBox.Show(this, w.Nazwa + "\n\n" + w.Uwagi + ". Lepiej tego nie ruszać.\n\nNa pewno?", "Autostart",
-            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        if (!w.Zostaw && !Systemowy(w)) return true;
+        string co = w.Uwagi.Contains("antywirus") ? "To antywirus. Bez niego komputer może zostać bez ochrony." : w.Uwagi.Contains("zabezpieczenia") ? "Pokazuje ostrzeżenia o wirusach i stanie ochrony. Po wyłączeniu możesz ich nie zobaczyć." : w.Uwagi.StartsWith("Zostaw: ") ? "Odpowiada za: " + w.Uwagi.Substring(8) + ". Po wyłączeniu może to przestać działać." : "To część Windows. Po wyłączeniu coś może przestać działać.";
+        return Pytanie.Zadaj(this, "Autostart", "Uwaga, lepiej tego nie ruszać: " + w.Nazwa, co + "\n\nGdyby coś przestało działać, zaznacz ten wpis z powrotem i uruchom komputer ponownie.", "Wyłącz mimo to", "Rozumiem, że coś może przestać działać");
     }
 
     void Ptaszek(object s, ItemCheckEventArgs e)
@@ -379,14 +406,13 @@ class OknoAutostart : Form
     void Zrob(bool wylacz)
     {
         WpisStartu w = Wybrany; if (w == null || !Pewny(w)) return;
-        if (w.Pidy.Count > 0 && MessageBox.Show(this, "Zamknąć teraz ten program?\n\n" + w.Nazwa + " (procesy: " + w.Pidy.Count + ")\n\nZapisz najpierw to, co masz w nim otwarte.",
-            "Autostart", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (w.Pidy.Count > 0 && !Pytanie.Zadaj(this, "Autostart", "Zamknąć teraz: " + w.Nazwa + "?", "Zapisz najpierw to, co masz w nim otwarte. Niezapisane rzeczy mogą przepaść.", "Zamknij program", null)) return;
         Wykonaj(w, wylacz, false, true);
     }
 
     void Wykonaj(WpisStartu w, bool zmien, bool wl, bool zamykaj)
     {
-        zajete = true; Przyciski(); stan.Text = "Chwila…";
+        zajete = true; Przyciski(); stan.Text = "Chwila…"; Zglos(Praca.Trwa, "Zmieniam, chwila…");
         Watek(delegate
         {
             string k = "";

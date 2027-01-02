@@ -1,5 +1,5 @@
-﻿// Okno „Przegląd komputera”: lista z zielonymi, żółtymi i czerwonymi kropkami.
-// Tylko sprawdza. Naprawianie odbywa się w oknach, które otwierają przyciski.
+﻿// Zakładka „Przegląd”: lista z zielonymi, żółtymi i czerwonymi kropkami.
+// Tylko sprawdza. Naprawianie odbywa się w zakładkach i oknach, które otwierają przyciski.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -16,7 +16,7 @@ using Microsoft.Win32;
 class Punkt
 {
     public string Tytul, Stan = "sprawdzam…", Guzik; public Ocena Ocena = Ocena.Trwa; public MethodInvoker Akcja; public Action<Punkt> Sprawdz;
-    public bool Ukryj; // np. bateria w komputerze stacjonarnym
+    public bool PoAkcji; /* po zamknięciu okna sprawdź ten punkt jeszcze raz */ public bool Ukryj; // np. bateria w komputerze stacjonarnym
     public void Ustal(Ocena o, string s) { Ocena = o; Stan = s; }
 }
 
@@ -62,10 +62,10 @@ static class Przeglad
                 if ((a.Value & 0x10) == 0) { p.Ustal(Ocena.Dobrze, a.Key + ": włączony i aktualny"); return; }
                 stary = a.Key;
             }
-        if (stary != null) p.Ustal(Ocena.Uwaga, stary + ": włączony, ale nieaktualny"); else p.Ustal(Ocena.Zle, "WYŁĄCZONY");
+        if (stary != null) p.Ustal(Ocena.Uwaga, stary + ": włączony, ale nieaktualny. Kliknij „Zabezpieczenia” i zaktualizuj go."); else p.Ustal(Ocena.Zle, "WYŁĄCZONY");
     }
 
-    static List<KeyValuePair<string, int>> Centrum(string klasa)
+    public static List<KeyValuePair<string, int>> Centrum(string klasa)
     {
         List<KeyValuePair<string, int>> l = new List<KeyValuePair<string, int>>();
         using (ManagementObjectSearcher q = new ManagementObjectSearcher(@"root\SecurityCenter2", "SELECT displayName, productState FROM " + klasa))
@@ -95,7 +95,7 @@ static class Przeglad
 
     static void NoweProgramy(Punkt p)
     {
-        int n = Aktualizacje.Programy().Count;
+        int n = Aktualizacje.Programy().FindAll(delegate(Aktualizacja a) { return !a.Odradzana; }).Count;
         p.Ustal(n == 0 ? Ocena.Dobrze : Ocena.Uwaga, n == 0 ? "wszystkie aktualne" : Ile(n, "program ma nowszą wersję", "programy mają nowszą wersję", "programów ma nowszą wersję"));
     }
 
@@ -144,19 +144,43 @@ static class Przeglad
     static MethodInvoker Otworz(string s) { return delegate { try { Process.Start(s); } catch { } }; }
     static Punkt Nowy(string t, Action<Punkt> f, string g, MethodInvoker a) { Punkt p = new Punkt(); p.Tytul = t; p.Sprawdz = f; p.Guzik = g; p.Akcja = a; return p; }
 
-    public static List<Punkt> Punkty(MethodInvoker porzadki, MethodInvoker miejsca, MethodInvoker autostart)
+    public static List<Punkt> Punkty(MethodInvoker aktualizacje, MethodInvoker miejsca, MethodInvoker autostart)
     {
         List<Punkt> l = new List<Punkt>();
         l.Add(Nowy("Wolne miejsce", WolneMiejsce, "Co zajmuje miejsce", miejsca));
         l.Add(Nowy("Zdrowie dysku", Dysk, null, null));
         l.Add(Nowy("Antywirus", delegate(Punkt p) { OcenAntywirus(p, Centrum("AntiVirusProduct")); }, "Zabezpieczenia", Otworz("windowsdefender:")));
         l.Add(Nowy("Zapora", Zapora, "Zabezpieczenia", Otworz("windowsdefender:")));
-        l.Add(Nowy("Windows i sterowniki", Poprawki, "Porządki", porzadki));
-        l.Add(Nowy("Aktualizacje programów", NoweProgramy, "Porządki", porzadki));
+        Punkt b = Nowy("Ustawienia bezpieczeństwa", delegate(Punkt p) { Bezpieczenstwo.Ocen(p, Bezpieczenstwo.Znajdz()); }, "Pokaż", delegate { using (OknoUstawienia o = new OknoUstawienia()) o.ShowDialog(Form.ActiveForm); });
+        b.PoAkcji = true; l.Add(b);
+        l.Add(Nowy("Windows i sterowniki", Poprawki, "Aktualizacje", aktualizacje));
+        l.Add(Nowy("Aktualizacje programów", NoweProgramy, "Aktualizacje", aktualizacje));
         l.Add(Nowy("Autostart", Autostart, "Autostart", autostart));
+        l.Add(Nowy("Punkty przywracania", delegate(Punkt p) { bool? t = PunktPrzywracania.Wlaczony; p.Ustal(t == true ? Ocena.Dobrze : Ocena.Uwaga, t == null ? "nie udało się sprawdzić, kliknij „Ustaw” i zobacz" : t == true ? "włączone, w razie kłopotów cofniesz Windows" : "wyłączone, warto włączyć dla dysku " + Sprzet.Systemowy + ":"); }, "Ustaw", Otworz("SystemPropertiesProtection.exe")));
         l.Add(Nowy("Bateria", Bateria, null, null));
         l.Add(Nowy("Ostatnie uruchomienie", Restart, null, null));
         return l;
+    }
+}
+
+// Kiedy ostrzec o antywirusie. Zaraz po starcie Windows potrafi zgłosić stary stan, więc problem musi się powtórzyć w trzech sprawdzeniach z rzędu.
+class StrazAntywirusa
+{
+    public static bool Test; // --test-antywirus: udaje wyłączony antywirus
+    int ile;
+    public bool Potwierdzony(Ocena o) { ile = o == Ocena.Zle || o == Ocena.Uwaga ? ile + 1 : 0; return ile >= 3; }
+    public bool Podejrzany { get { return ile > 0; } }
+
+    public static Punkt Stan()
+    {
+        Punkt p = new Punkt(); if (Test) { p.Ustal(Ocena.Zle, ""); return p; }
+        try { Przeglad.OcenAntywirus(p, Przeglad.Centrum("AntiVirusProduct")); } catch { p.Ustal(Ocena.Nieznane, ""); } return p;
+    }
+
+    public static OknoInfo Okno(bool wylaczony, Icon ikona)
+    {
+        return new OknoInfo(wylaczony ? "Antywirus jest wyłączony" : "Antywirus jest nieaktualny", (wylaczony ? "Komputer nie jest teraz chroniony przed wirusami.\n\nKliknij przycisk i włącz ochronę."
+            : "Ma starą bazę wirusów, więc może nie rozpoznać nowych.\n\nKliknij przycisk i zaktualizuj go.") + "\nJeśli zamkniesz to okno, przypomnę jutro.", "Otwórz zabezpieczenia", delegate { try { Process.Start("windowsdefender:"); } catch { } }, ikona);
     }
 }
 
@@ -171,20 +195,19 @@ class Kropka : Control
     }
 }
 
-class OknoPrzeglad : Form
+class PanelPrzeglad : Zakladka
 {
-    readonly List<Punkt> punkty; readonly TableLayoutPanel t = new TableLayoutPanel(); readonly Label wynik = new Label(); readonly Button ponow = new Button();
+    readonly List<Punkt> punkty; readonly TableLayoutPanel t = new TableLayoutPanel(); readonly Label wynik = new Label(); readonly Button ponow = new Button(); bool zaczety;
     readonly List<Kropka> kropki = new List<Kropka>(); readonly List<Label> stany = new List<Label>(); readonly List<Button> guziki = new List<Button>(); readonly List<Label> tytuly = new List<Label>();
     int zostalo; public bool Gotowe { get { return zostalo == 0; } }
 
-    public OknoPrzeglad(Icon ikona, List<Punkt> l)
+    public PanelPrzeglad(List<Punkt> l)
     {
-        punkty = l; Text = "Przegląd komputera"; Icon = ikona; Font = new Font("Segoe UI", 10); TopMost = true; MaximizeBox = false;
-        FormBorderStyle = FormBorderStyle.FixedDialog; AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14);
-        float sk; using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sk = g.DpiX / 96f;
+        punkty = l; foreach (Punkt x in l) x.Ustal(Ocena.Nieznane, "jeszcze nie sprawdzone");
         FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink; p.Location = new Point(14, 14);
-        wynik.AutoSize = true; wynik.Font = new Font("Segoe UI", 12, FontStyle.Bold); wynik.Margin = new Padding(3, 3, 3, 10); p.Controls.Add(wynik);
-        t.ColumnCount = 4; t.AutoSize = true; t.AutoSizeMode = AutoSizeMode.GrowAndShrink; t.Margin = new Padding(0, 0, 0, 8); p.Controls.Add(t);
+        ponow.Text = "Rozpocznij przegląd"; ponow.AutoSize = true; ponow.Font = new Font("Segoe UI", 11, FontStyle.Bold); ponow.Padding = new Padding(14, 4, 14, 4); ponow.Margin = new Padding(3, 0, 3, 8); ponow.Click += delegate { Sprawdz(); }; p.Controls.Add(ponow);
+        wynik.AutoSize = true; wynik.Font = new Font("Segoe UI", 12, FontStyle.Bold); wynik.Margin = new Padding(3, 0, 3, 6); wynik.Padding = new Padding((int)(12 * sk), (int)(8 * sk), (int)(12 * sk), (int)(8 * sk)); wynik.MinimumSize = new Size((int)(750 * sk), 0); p.Controls.Add(wynik);
+        t.ColumnCount = 4; t.AutoSize = true; t.AutoSizeMode = AutoSizeMode.GrowAndShrink; t.Margin = new Padding(0, 0, 0, 8); Wyglad.Linie(t); p.Controls.Add(t);
         t.ColumnStyles.Add(new ColumnStyle()); t.ColumnStyles.Add(new ColumnStyle()); t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 340 * sk)); t.ColumnStyles.Add(new ColumnStyle());
         for (int i = 0; i < l.Count; i++)
         {
@@ -192,31 +215,31 @@ class OknoPrzeglad : Form
             Label a = new Label(); a.Text = x.Tytul; a.AutoSize = true; a.Font = new Font(Font, FontStyle.Bold); a.Anchor = AnchorStyles.Left; a.Margin = new Padding(6, 9, 14, 9); tytuly.Add(a);
             Label b = new Label(); b.AutoSize = true; b.MaximumSize = new Size((int)(330 * sk), 0); b.Anchor = AnchorStyles.Left; b.UseMnemonic = false; stany.Add(b);
             Button g = new Button(); g.AutoSize = true; g.Padding = new Padding(6, 1, 6, 1); g.Anchor = AnchorStyles.Left | AnchorStyles.Right; g.Text = x.Guzik ?? ""; g.Visible = x.Guzik != null; guziki.Add(g);
-            if (x.Akcja != null) g.Click += delegate { x.Akcja(); };
+            if (x.Akcja != null) g.Click += delegate { x.Akcja(); if (x.PoAkcji && zaczety && !IsDisposed && x.Ocena != Ocena.Trwa) { SprawdzJeden(x); Odswiez(); } };
             t.Controls.Add(k, 0, i); t.Controls.Add(a, 1, i); t.Controls.Add(b, 2, i); t.Controls.Add(g, 3, i);
         }
-        ponow.Text = "Sprawdź ponownie"; ponow.AutoSize = true; ponow.Padding = new Padding(8, 2, 8, 2); ponow.Click += delegate { Sprawdz(); }; p.Controls.Add(ponow);
         Controls.Add(p); Odswiez();
     }
 
-    protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); TopMost = false; Sprawdz(); }
+    // Nic nie rusza samo, bo ktoś mógł otworzyć okno tylko po to, żeby przejść na inną stronę.
 
     // Każdy punkt sprawdza się osobno, więc szybkie wyniki widać od razu, a aktualizacje dochodzą na końcu.
     void Sprawdz()
     {
-        if (zostalo > 0) return;
-        zostalo = punkty.Count;
-        foreach (Punkt p in punkty)
-        {
-            Punkt x = p; x.Ustal(Ocena.Trwa, "sprawdzam…");
-            Thread w = new Thread((ThreadStart)delegate
-            {
-                Punkt n = new Punkt(); try { x.Sprawdz(n); } catch { n.Ustal(Ocena.Nieznane, "nie udało się sprawdzić"); }
-                try { BeginInvoke((MethodInvoker)delegate { x.Ustal(n.Ocena, n.Stan); x.Ukryj = n.Ukryj; zostalo--; Odswiez(); }); } catch { }
-            });
-            w.IsBackground = true; w.SetApartmentState(ApartmentState.STA); w.Priority = ThreadPriority.BelowNormal; w.Start();
-        }
+        if (zostalo > 0) return; zaczety = true; ponow.Text = "Sprawdź ponownie";
+        foreach (Punkt p in punkty) SprawdzJeden(p);
         Odswiez();
+    }
+
+    void SprawdzJeden(Punkt x)
+    {
+        zostalo++; x.Ustal(Ocena.Trwa, "sprawdzam…");
+        Thread w = new Thread((ThreadStart)delegate
+        {
+            Punkt n = new Punkt(); try { x.Sprawdz(n); } catch { n.Ustal(Ocena.Nieznane, "nie udało się sprawdzić"); }
+            try { BeginInvoke((MethodInvoker)delegate { x.Ustal(n.Ocena, n.Stan); x.Ukryj = n.Ukryj; zostalo--; Odswiez(); }); } catch { }
+        });
+        w.IsBackground = true; w.SetApartmentState(ApartmentState.STA); w.Priority = ThreadPriority.BelowNormal; w.Start();
     }
 
     public static string Werdykt(List<Punkt> l, int zostalo)
@@ -237,6 +260,9 @@ class OknoPrzeglad : Form
             Punkt p = punkty[i]; kropki[i].Ocena = p.Ocena; stany[i].Text = p.Stan;
             kropki[i].Visible = tytuly[i].Visible = stany[i].Visible = !p.Ukryj; guziki[i].Visible = !p.Ukryj && p.Guzik != null;
         }
-        t.ResumeLayout(true); wynik.Text = Werdykt(punkty, zostalo); ponow.Enabled = zostalo == 0;
+        t.ResumeLayout(true); ponow.Enabled = zostalo == 0;
+        if (!zaczety) { wynik.Text = "Kliknij „Rozpocznij przegląd”. Potrwa to do minuty."; Wyglad.Podsumowanie(wynik, Ocena.Trwa); return; }
+        if (zostalo > 0) Zglos(Praca.Trwa, zostalo > 1 || punkty.Count == 1 ? "Sprawdzam: " + (punkty.Count - zostalo) + " z " + punkty.Count + "…" : "Sprawdzam, został 1 punkt…"); else Zglos(Praca.Gotowe, "Gotowe, sprawdzone o " + DateTime.Now.ToString("HH:mm"));
+        wynik.Text = Werdykt(punkty, zostalo); Ocena og = Ocena.Dobrze; foreach (Punkt p in punkty) if (p.Ocena == Ocena.Zle || p.Ocena == Ocena.Uwaga && og != Ocena.Zle) og = p.Ocena; Wyglad.Podsumowanie(wynik, zostalo > 0 ? Ocena.Trwa : og);
     }
 }

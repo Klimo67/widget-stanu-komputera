@@ -1,4 +1,4 @@
-// Okno „Test internetu”: ping, pobieranie i wysyłanie. Rusza tylko po kliknięciu, bo zużywa dużo danych.
+﻿// Okno „Test internetu”: ping, pobieranie i wysyłanie. Rusza tylko po kliknięciu, bo zużywa dużo danych.
 // Mierzy połączenie z serwerami Cloudflare; wysyłane są same zera, żadnych danych z komputera.
 using System;
 using System.Collections.Generic;
@@ -31,10 +31,10 @@ class TestLacza
 
     static void Pinguj(WynikPingu w, int ile, int odstep, Func<bool> koniec)
     {
-        using (Ping p = new Ping())
+        using (Odpowiedz o = new Odpowiedz("1.1.1.1"))
             for (int i = 0; i < ile && !koniec(); i++)
             {
-                double ms = -1; try { PingReply r = p.Send("1.1.1.1", 1000); if (r.Status == IPStatus.Success) ms = r.RoundtripTime; } catch { }
+                double ms = o.Zmierz();
                 w.Dodaj(ms); Thread.Sleep(odstep);
             }
     }
@@ -125,7 +125,7 @@ class TestLacza
 class OknoLacza : Form
 {
     static readonly string[] Nazwy = { "Ping", "Pobieranie", "Wysyłanie", "Ping przy zajętym łączu", "Połączenie" };
-    readonly Label[] pola = new Label[Nazwy.Length]; readonly Label stan = new Label(); readonly Button start = new Button();
+    readonly Label[] pola = new Label[Nazwy.Length]; readonly Label stan = new Label(); readonly Button start = new Button(); readonly ZnakPracy znak;
     public TestLacza Test; public bool Trwa;
 
     public OknoLacza(Icon ikona)
@@ -134,7 +134,8 @@ class OknoLacza : Form
         AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14);
         float sk; using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sk = g.DpiX / 96f;
         FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink; p.Location = new Point(14, 14);
-        TableLayoutPanel t = new TableLayoutPanel(); t.ColumnCount = 2; t.AutoSize = true; t.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Wyglad.Tytul(p, "Test internetu", "Szybkość i opóźnienie Twojego łącza"); znak = new ZnakPracy(sk); znak.Size = new Size((int)(430 * sk), (int)(40 * sk)); znak.Margin = new Padding(3, 0, 3, 10); p.Controls.Add(znak);
+        TableLayoutPanel t = new TableLayoutPanel(); Wyglad.Linie(t); t.ColumnCount = 2; t.AutoSize = true; t.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         t.ColumnStyles.Add(new ColumnStyle()); t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230 * sk));
         for (int i = 0; i < Nazwy.Length; i++)
         {
@@ -146,7 +147,7 @@ class OknoLacza : Form
         stan.AutoSize = true; stan.MaximumSize = new Size((int)(430 * sk), 0); stan.MinimumSize = new Size(0, (int)(62 * sk)); stan.Margin = new Padding(3, 8, 3, 8);
         stan.Text = "Test trwa około 20 sekund. Na szybkim łączu może zużyć kilkaset MB, więc uważaj przy internecie z telefonu. Na czas testu przerwij pobieranie i gry."; p.Controls.Add(stan);
         start.Text = "Rozpocznij test"; start.AutoSize = true; start.Padding = new Padding(8, 2, 8, 2); start.Click += delegate { if (Trwa) Test.Przerwij(); else Zacznij(); }; p.Controls.Add(start);
-        Controls.Add(p);
+        Controls.Add(p); Wyglad.Okno(this);
     }
 
     protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); TopMost = false; }
@@ -156,7 +157,7 @@ class OknoLacza : Form
 
     public void Zacznij()
     {
-        TestLacza t = Test = new TestLacza(); Trwa = true; start.Text = "Przerwij"; for (int i = 0; i < 4; i++) pola[i].Text = "–"; pola[4].Text = Ruch.Opis();
+        TestLacza t = Test = new TestLacza(); Trwa = true; start.Text = "Przerwij"; stan.Text = "Potrwa to około 20 sekund. Nie zamykaj okna."; znak.Ustaw(Praca.Trwa, "Sprawdzam…"); for (int i = 0; i < 4; i++) pola[i].Text = "–"; pola[4].Text = Ruch.Opis();
         Thread w = new Thread((ThreadStart)delegate
         {
             try
@@ -166,7 +167,7 @@ class OknoLacza : Form
                     Ui(delegate
                     {
                         if (!Trwa || t.Stop) return; if (etap > 0) { pola[0].Text = Opis(t.Spokojny); pola[etap].Text = TestLacza.Szybkosc(x); }
-                        stan.Text = etap == 0 ? "Sprawdzam ping…" : etap == 1 ? "Sprawdzam pobieranie…" : "Sprawdzam wysyłanie…";
+                        znak.Ustaw(Praca.Trwa, etap == 0 ? "Sprawdzam ping…" : etap == 1 ? "Sprawdzam pobieranie…" : "Sprawdzam wysyłanie…");
                     });
                 });
             }
@@ -178,7 +179,7 @@ class OknoLacza : Form
 
     void Koniec(TestLacza t)
     {
-        Trwa = false; start.Text = "Sprawdź jeszcze raz";
+        Trwa = false; start.Text = "Sprawdź jeszcze raz"; znak.Ustaw(t.Stop ? Praca.Brak : t.Blad != null ? Praca.Blad : Praca.Gotowe, t.Blad != null ? "Nie udało się" : "Gotowe");
         if (t.Stop) { stan.Text = "Test przerwany."; return; }
         if (t.Blad != null) { stan.Text = t.Blad; return; }
         pola[1].Text = TestLacza.Szybkosc(t.Pobieranie); pola[2].Text = TestLacza.Szybkosc(t.Wysylanie); pola[3].Text = Opis(t.Obciazony);

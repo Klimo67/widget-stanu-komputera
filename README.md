@@ -1,49 +1,57 @@
 # Widget stanu komputera
 
-Mały widget na pulpit Windows. Pokazuje zużycie i temperaturę procesora, pamięć, dyski, kartę graficzną, ping i ruch w internecie. Cyferki są zielone, a gdy coś jest nie tak, robią się żółte albo czerwone.
+Mały widget na pulpit Windows. Pokazuje zużycie i temperaturę procesora, pamięć, dyski, kartę graficzną, ping i ruch w internecie. Gdy coś jest nie tak, liczby robią się żółte albo czerwone. Pełna wersja pomaga też w porządkach na komputerze.
 
 *A small Windows desktop widget showing CPU, RAM, disk, GPU, ping and network usage. The interface is in Polish only.*
 
-![Układy widgetu](zdjecia/uklady.png)
+![Style i układy zegarów](zdjecia/uklady.png)
 
 ## Dwie wersje
 
-| | Same cyferki (`WidgetDoPracy.exe`) | Pełna (`Widget.exe`), **testowa** |
+| | Same cyferki (`WidgetDoPracy.exe`) | Pełna (`Widget.exe`) |
 |---|---|---|
 | Zużycie, temperatury, sieć | tak | tak |
-| Układy, własne nazwy, miejsce na ekranie | tak | tak |
+| Pięć stylów, układy, własne nazwy, miejsce na ekranie | tak | tak |
 | Ping | po włączeniu w ustawieniach | tak |
 | Przegląd komputera i informacje o systemie | nie | tak |
+| Ostrzeżenie, gdy dysk ma problem albo antywirus nie działa | nie | tak |
 | Test prędkości internetu | nie | tak |
 | Podsumowanie po wyjściu z gry | nie | tak |
+| Czyszczenie dysku i szukanie uszkodzonych plików | nie | tak |
+| Sprawdzanie aktualizacji Windows, sterowników i programów | nie | tak |
+| Odinstalowywanie programów i dodatków Windows | nie | tak |
 | Zarządzanie autostartem | nie | tak |
-| Czyszczenie dysku i aktualizacje | nie | tak |
-| Odinstalowywanie programów | nie | tak |
+| Przycisk „Aktualizuj widget” | nie | tak |
 
 Jeśli nie wiesz, którą wybrać, weź wersję z samymi cyferkami. Ona niczego nie usuwa.
 
-## ⚠️ Pełna wersja jest testowa
+## ⚠️ Zanim użyjesz pełnej wersji
 
-Była sprawdzana **tylko na jednym komputerze** (Windows 11, procesor Intel, karty NVIDIA i Intel). Na innym sprzęcie, na przykład z kartą AMD, coś może działać inaczej.
+Program był sprawdzany tylko na dwóch laptopach: z Windows 11 i z Windows 10. Oba mają procesor Intel oraz karty NVIDIA i Intel. Prawdziwej karty AMD nikt jeszcze nie sprawdził.
 
-Zanim jej użyjesz, zapamiętaj:
-
-- **Czyszczenie usuwa pliki na stałe, z pominięciem Kosza.** Dotyczy to starych plików tymczasowych, raportów o błędach, pamięci podręcznej grafiki, pobranych instalatorów NVIDIA i zawartości Kosza.
-- **Odinstalowywanie uruchamia deinstalator wybranego programu.** Foldery, które po nim zostały, mogą zawierać zapisy gier i ustawienia. Zajrzyj do nich, zanim przeniesiesz je do Kosza.
-- **Zmiany w autostarcie** mogą wyłączyć program, którego potrzebujesz. Da się je cofnąć w tym samym oknie.
-- Przed czyszczeniem i odinstalowaniem program pyta o zgodę.
+- **Czyszczenie zbędnych plików usuwa je na stałe, z pominięciem Kosza.** Dotyczy to starych plików tymczasowych, raportów o błędach, pamięci podręcznej grafiki, pobranych instalatorów NVIDIA i zawartości Kosza.
+- **Uszkodzone pliki** trafiają do Kosza. Program może się pomylić, więc najpierw spróbuj je otworzyć.
+- **Odinstalowywanie** uruchamia deinstalator wybranego programu. Foldery, które po nim zostały, mogą zawierać zapisy gier i ustawienia. Zajrzyj do nich, zanim przeniesiesz je do Kosza.
+- **Zmiany w autostarcie i ustawieniach Windows** mogą wyłączyć coś, czego potrzebujesz. Da się je cofnąć.
+- Rzeczy, które program uznaje za ryzykowne, są domyślnie ukryte. Przed usuwaniem i odinstalowaniem program pyta o zgodę.
 - **Zrób kopię ważnych plików. Używasz programu na własną odpowiedzialność.**
 
 ## Pobieranie i uruchomienie
 
 1. Wejdź w **Releases** po prawej stronie i pobierz wybraną paczkę ZIP.
 2. Rozpakuj ją do zwykłego folderu, na przykład w Dokumentach. W `Program Files` nie zapiszą się ustawienia.
-3. Uruchom plik `.exe`. Widget pojawi się w prawym dolnym rogu.
-4. Kliknij prawym przyciskiem ikonę przy zegarze, żeby otworzyć menu i ustawienia.
-
-Program nie ma podpisu wydawcy, więc Windows może wyświetlić ostrzeżenie. Jeśli wolisz nie ufać gotowemu plikowi, zbuduj go z kodu.
+3. Uruchom plik `.exe`. Widget pojawi się w prawym dolnym rogu. Pełna wersja zapyta przy pierwszym uruchomieniu, czy dodać skrót na pulpit i czy włączać się razem z Windows.
+4. Kliknij prawym przyciskiem ikonę przy zegarze, żeby otworzyć menu, ustawienia i pomoc.
 
 **Wymagania:** 64-bitowy Windows 10 lub 11. Nie trzeba nic instalować.
+
+### Ostrzeżenie Windows albo antywirusa
+
+Program nie ma podpisu wydawcy i mało kto go używa, więc Windows lub antywirus może ostrzec przed nieznanym plikiem. Nie wyłączaj z tego powodu antywirusa. Możesz porównać sumę SHA-256 pobranego pliku z podaną w wydaniu albo zbudować program samodzielnie z kodu.
+
+### Nowe wersje
+
+W pełnej wersji wybierz z menu „Aktualizuj widget”. Gdy jest nowsze wydanie, program zapyta, pobierze je i włączy się od nowa, a ustawienia zostaną. Sam niczego nie sprawdza ani nie pobiera. Wersja 0.9 nie ma tego przycisku, więc zamknij ją i podmień plik `Widget.exe` ręcznie.
 
 ## Budowanie z kodu
 
@@ -53,11 +61,12 @@ Kod wersji z samymi cyferkami powstaje z pełnej wersji. Po zmianach w folderze 
 
 ## Prywatność
 
-Program nie zbiera danych o Tobie i nie ma kont ani reklam. Ustawienia leżą w pliku `ustawienia.ini` obok programu. Z siecią łączy się tak:
+Program nie zbiera danych o Tobie i nie ma kont ani reklam. Ustawienia i listy pominiętych rzeczy zapisuje w plikach obok programu. Z siecią łączy się tak:
 
 - **Ping:** co 3 sekundy do `1.1.1.1` (Cloudflare), a gdy nie ma odpowiedzi, do `8.8.8.8` (Google). W pełnej wersji działa, gdy na widgecie widać ping albo internet. W wersji z cyferkami dopiero po włączeniu pingu.
 - **Test internetu** (tylko pełna wersja, po kliknięciu): łączy się z `speed.cloudflare.com` i na szybkim łączu zużywa kilkaset MB.
-- **Sprawdzanie aktualizacji** (tylko pełna wersja, po otwarciu okna Porządki lub Przegląd): korzysta z Windows Update i programu `winget`.
+- **Przegląd i aktualizacje programów** (tylko pełna wersja, po kliknięciu): korzystają z Windows Update i programu `winget`.
+- **Aktualizacja widgetu** (tylko pełna wersja, po kliknięciu): łączy się z GitHubem.
 
 Jak przy każdym połączeniu, te serwery widzą Twój adres IP.
 
@@ -65,7 +74,7 @@ Jak przy każdym połączeniu, te serwery widzą Twój adres IP.
 
 ![Przegląd komputera](zdjecia/przeglad.png)
 
-![Ustawienia](zdjecia/ustawienia.png)
+![Ustawienia zegarów](zdjecia/ustawienia.png)
 
 ## Jak powstał
 

@@ -13,6 +13,41 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
+// Czas odpowiedzi serwera w ms albo -1. Nie każda sieć przepuszcza ping, więc gdy milczy, mierzę zwykłe połączenie z tym samym adresem.
+class Odpowiedz : IDisposable
+{
+    readonly Ping ping = new Ping(); readonly string[] cele; int bezPingu; // ile razy jeszcze pominąć ping, który ostatnio milczał
+    bool dziala; int cisza; // gdy ping w tej sieci działa, pojedynczy brak odpowiedzi to zgubiony pakiet i nie wolno go ukryć
+    public Odpowiedz(params string[] c) { cele = c; }
+    public void Dispose() { ping.Dispose(); }
+
+    public long Zmierz()
+    {
+        if (bezPingu > 0) { bezPingu--; long t = Polaczenie(); if (t >= 0) return t; bezPingu = 0; }
+        foreach (string c in cele)
+            try { PingReply r = ping.Send(c, 1000); if (r.Status == IPStatus.Success) { dziala = true; cisza = 0; return r.RoundtripTime; } } catch { }
+        if (dziala && ++cisza < 3) return -1;
+        long ms = Polaczenie(); if (ms >= 0) { bezPingu = 20; dziala = false; }
+        return ms;
+    }
+
+    long Polaczenie()
+    {
+        foreach (string c in cele)
+            try
+            {
+                using (System.Net.Sockets.TcpClient k = new System.Net.Sockets.TcpClient())
+                {
+                    System.Diagnostics.Stopwatch z = System.Diagnostics.Stopwatch.StartNew(); IAsyncResult a = k.BeginConnect(c, 443, null, null);
+                    if (!a.AsyncWaitHandle.WaitOne(1000)) continue;
+                    k.EndConnect(a); return Math.Max(1, z.ElapsedMilliseconds);
+                }
+            }
+            catch { }
+        return -1;
+    }
+}
+
 static class Progi
 {
     // Od tych wartości napis robi się czerwony. Po zmianie uruchom zbuduj.cmd.
@@ -42,6 +77,25 @@ static class OcenaMiejsca
     }
 }
 
+// Style cyferek. Każdy to tylko kolory, czcionka i ewentualnie paski, a odczyty i odświeżanie są zawsze takie same.
+class StylZegarow
+{
+    public string Nazwa, Kroj = "Consolas"; public double Rozmiar = 14; public int Linia = 19; public bool Paski, Jasny;
+    public Color Tlo, Liczby, Opisy, Zolty = Color.FromArgb(255, 210, 50), Czerwony = Color.FromArgb(255, 70, 60), Obwodka = Color.FromArgb(200, 0, 0, 0);
+    StylZegarow(string n, Color tlo, Color liczby, Color opisy) { Nazwa = n; Tlo = tlo; Liczby = liczby; Opisy = opisy; }
+
+    public static readonly StylZegarow[] Lista = Zrob();
+    static StylZegarow[] Zrob()
+    {
+        StylZegarow k = new StylZegarow("Klasyczny, zielony", Color.FromArgb(12, 16, 13), Color.FromArgb(60, 255, 110), Color.FromArgb(125, 170, 135));
+        StylZegarow n = new StylZegarow("Nowoczesny", Color.FromArgb(30, 35, 41), Color.White, Color.FromArgb(172, 181, 192)); n.Kroj = "Bahnschrift";
+        StylZegarow p = new StylZegarow("Nowoczesny z paskami", n.Tlo, n.Liczby, n.Opisy); p.Kroj = n.Kroj; p.Paski = true; p.Linia = 24;
+        StylZegarow b = new StylZegarow("Niebieski", Color.FromArgb(10, 16, 32), Color.FromArgb(95, 215, 255), Color.FromArgb(150, 165, 215));
+        StylZegarow j = new StylZegarow("Jasny", Color.FromArgb(247, 248, 250), Color.FromArgb(25, 30, 36), Color.FromArgb(80, 88, 99)); j.Kroj = n.Kroj; j.Jasny = true; j.Zolty = Color.FromArgb(165, 95, 0); j.Czerwony = Color.FromArgb(200, 30, 30); j.Obwodka = Color.FromArgb(215, 255, 255, 255);
+        return new StylZegarow[] { k, n, p, b, j };
+    }
+}
+
 // Ustawienia zapisywane w pliku ustawienia.ini obok programu.
 class Ustawienia
 {
@@ -60,6 +114,7 @@ class Ustawienia
     public static readonly int[] MiejsceX = { 0, 1, 2, 0, 2, 0, 1, 2 }, MiejsceY = { 0, 0, 0, 1, 1, 2, 2, 2 }; // 0 = początek, 1 = środek, 2 = koniec
     public int Uklad; // 0 szeroki, 1 wąski, 2 poziomy, 3 poziomy z samym zużyciem
     public static readonly string[] Uklady = { "Szeroki", "Wąski, samo zużycie", "Poziomy", "Poziomy, samo zużycie" };
+    public int Styl; public bool Nowe; // Nowe: pierwsze uruchomienie, nie ma jeszcze pliku
     public Keys Skrot = Keys.Control | Keys.Shift | Keys.F10; // Keys.None = wyłączony
     public string Ekran = "";
     static string Plik { get { return Path.Combine(Application.StartupPath, "ustawienia.ini"); } }
@@ -69,7 +124,7 @@ class Ustawienia
         Ustawienia u = new Ustawienia();
         try
         {
-            if (!File.Exists(Plik)) return u;
+            if (!File.Exists(Plik)) { u.Nowe = true; return u; }
             foreach (string l in File.ReadAllLines(Plik))
             {
                 int p = l.IndexOf((char)61); if (p < 0) continue;
@@ -84,6 +139,7 @@ class Ustawienia
                 else if (k == "Prawy") u.Prawy = n == 1;
                 else if (k == "Dolny") u.Dolny = n == 1;
                 else if (k == "Uklad") u.Uklad = Math.Max(0, Math.Min(Uklady.Length - 1, n));
+                else if (k == "Styl") u.Styl = Math.Max(0, Math.Min(StylZegarow.Lista.Length - 1, n));
                 else if (k == "Miejsce") u.Miejsce = Math.Max(0, Math.Min(Miejsca.Length - 1, n));
                 else if (k == "Dx") u.Dx = n;
                 else if (k == "Dy") u.Dy = n;
@@ -102,7 +158,7 @@ class Ustawienia
         try
         {
             List<string> l = new List<string>(new string[] {
-                "WGrach=" + (WGrach ? 1 : 0), "Uklad=" + Uklad, "Miejsce=" + Miejsce, "Przezroczystosc=" + Przezroczystosc,
+                "WGrach=" + (WGrach ? 1 : 0), "Uklad=" + Uklad, "Styl=" + Styl, "Miejsce=" + Miejsce, "Przezroczystosc=" + Przezroczystosc,
                 "WlasnaPozycja=" + (WlasnaPozycja ? 1 : 0), "Ekran=" + Ekran,
                 "Prawy=" + (Prawy ? 1 : 0), "Dolny=" + (Dolny ? 1 : 0), "Dx=" + Dx, "Dy=" + Dy, "Skrot=" + (int)Skrot, "Podsumowanie=" + (Podsumowanie ? 1 : 0) });
             foreach (KeyValuePair<string, bool> e in widoczne) l.Add("Wiersz:" + e.Key + "=" + (e.Value ? 1 : 0));
@@ -165,17 +221,17 @@ class PoleSkrotu : TextBox
 // Zmiany działają od razu. Dopóki to okno jest otwarte, widget można przesuwać myszą.
 class OknoUstawien : Form
 {
-#if !PRACA
-    const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Klucz = "WidgetStanu";
-#endif
     readonly ComboBox miejsce = new ComboBox(); bool wpisuje; readonly Ustawienia ust;
 
     // Po przeciągnięciu widgetu myszą lista przeskakuje na „Własne miejsce”.
     public void PokazMiejsce() { wpisuje = true; miejsce.SelectedIndex = ust.WlasnaPozycja ? Ustawienia.Miejsca.Length : ust.Miejsce; wpisuje = false; }
 
+#if !PRACA
+    public MethodInvoker Pomoc, Aktualizuj; // otwierają instrukcję i aktualizację widgetu
+#endif
     public OknoUstawien(Ustawienia u, Wiersz[] w, MethodInvoker zmiana, Action<int> ustawMiejsce, Func<Keys, string> zmienSkrot, Icon ikona)
     {
-        ust = u; Text = "Ustawienia widgetu"; Icon = ikona; TopMost = true;
+        ust = u; Text = "Ustawienia zegarów"; Icon = ikona; TopMost = true;
         Font = new Font("Segoe UI", 10); AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14);
@@ -183,9 +239,12 @@ class OknoUstawien : Form
         FlowLayoutPanel p = new FlowLayoutPanel();
         p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         p.Location = new Point(14, 14);
+        Wyglad.Tytul(p, "Ustawienia zegarów", "Zegary to cyferki na pulpicie. Zmiany widać od razu i zapisują się same.");
+        TableLayoutPanel kolumny = new TableLayoutPanel(); kolumny.ColumnCount = 2; kolumny.AutoSize = true; kolumny.AutoSizeMode = AutoSizeMode.GrowAndShrink; kolumny.Margin = new Padding(0); p.Controls.Add(kolumny);
+        FlowLayoutPanel lewa = Kolumna(0), prawa = Kolumna(36); kolumny.Controls.Add(lewa, 0, 0); kolumny.Controls.Add(prawa, 1, 0);
 
         TableLayoutPanel tab = new TableLayoutPanel(); tab.ColumnCount = 2; tab.AutoSize = true; tab.AutoSizeMode = AutoSizeMode.GrowAndShrink; tab.Margin = new Padding(0);
-        tab.Controls.Add(Naglowek("Co pokazywać"), 0, 0); tab.Controls.Add(Naglowek("Nazwa w widgecie"), 1, 0);
+        tab.Controls.Add(Naglowek("Co pokazywać na zegarach"), 0, 0); tab.Controls.Add(Naglowek("Nazwa na zegarach"), 1, 0);
         CheckBox[] pola = new CheckBox[w.Length];
         for (int i = 0; i < w.Length; i++)
         {
@@ -201,54 +260,59 @@ class OknoUstawien : Form
             n.Leave += delegate { if (n.Text.Trim() == "") n.Text = x.Nazwa; }; // puste pole = nazwa domyślna
             tab.Controls.Add(n, 1, i + 1);
         }
-        p.Controls.Add(tab);
+        lewa.Controls.Add(tab);
 
-        p.Controls.Add(Naglowek("Układ"));
+        prawa.Controls.Add(Naglowek("Układ zegarów"));
         ComboBox uk = new ComboBox(); uk.DropDownStyle = ComboBoxStyle.DropDownList; uk.Width = 230; uk.Items.AddRange(Ustawienia.Uklady); uk.SelectedIndex = u.Uklad;
-        uk.SelectedIndexChanged += delegate { u.Uklad = uk.SelectedIndex; zmiana(); }; p.Controls.Add(uk);
+        uk.SelectedIndexChanged += delegate { u.Uklad = uk.SelectedIndex; zmiana(); }; prawa.Controls.Add(uk);
 
-        p.Controls.Add(Naglowek("Położenie"));
+        prawa.Controls.Add(Naglowek("Położenie zegarów"));
         Label opis = new Label(); opis.AutoSize = true; opis.Margin = new Padding(3, 2, 3, 6);
-        opis.Text = "Możesz też złapać widget myszą i przeciągnąć, gdzie chcesz.\nMiejsce zapamięta się samo. Działa, gdy to okno jest otwarte.";
+        opis.Text = "Możesz też złapać zegary myszą i przeciągnąć, gdzie chcesz.\nMiejsce zapamięta się samo. Działa, gdy to okno jest otwarte.";
         miejsce.DropDownStyle = ComboBoxStyle.DropDownList; miejsce.Width = 230; miejsce.MaxDropDownItems = 9; miejsce.Items.AddRange(Ustawienia.Miejsca); miejsce.Items.Add("Własne miejsce"); PokazMiejsce();
         miejsce.SelectedIndexChanged += delegate { if (!wpisuje) ustawMiejsce(miejsce.SelectedIndex); };
-        p.Controls.Add(miejsce); p.Controls.Add(opis);
+        prawa.Controls.Add(miejsce); prawa.Controls.Add(opis);
 
-        p.Controls.Add(Naglowek("Wygląd i działanie"));
-        Label l = new Label(); l.AutoSize = true; l.Text = "Przezroczystość tła: " + u.Przezroczystosc + "%";
+        prawa.Controls.Add(Naglowek("Styl zegarów"));
+        ComboBox st = new ComboBox(); st.DropDownStyle = ComboBoxStyle.DropDownList; st.Width = 230; foreach (StylZegarow y in StylZegarow.Lista) st.Items.Add(y.Nazwa); st.SelectedIndex = u.Styl;
+        st.SelectedIndexChanged += delegate { u.Styl = st.SelectedIndex; zmiana(); }; prawa.Controls.Add(st);
+        Label l = new Label(); l.AutoSize = true; l.Margin = new Padding(3, 10, 3, 0); l.Text = "Przezroczystość tła: " + u.Przezroczystosc + "%";
         TrackBar t = new TrackBar(); t.Minimum = 0; t.Maximum = 95; t.TickFrequency = 10; t.SmallChange = 5; t.LargeChange = 10;
         t.Value = u.Przezroczystosc; t.Width = opis.PreferredWidth;
         t.ValueChanged += delegate { u.Przezroczystosc = t.Value; l.Text = "Przezroczystość tła: " + t.Value + "%"; zmiana(); };
-        p.Controls.Add(l); p.Controls.Add(t);
+        prawa.Controls.Add(l); prawa.Controls.Add(t);
 
-        p.Controls.Add(Naglowek("Skrót: pokaż / schowaj widget"));
+        prawa.Controls.Add(Naglowek("Skrót: pokaż / schowaj zegary"));
         PoleSkrotu sk = new PoleSkrotu(); sk.Width = opis.PreferredWidth; sk.Skrot = u.Skrot; sk.Zmien = zmienSkrot; sk.Pokaz();
         Label info = new Label(); info.AutoSize = true; info.Margin = new Padding(3, 2, 3, 8);
         info.Text = "Kliknij pole i wciśnij klawisze. Backspace wyłącza skrót."; sk.Info = info;
-        p.Controls.Add(sk); p.Controls.Add(info);
+        prawa.Controls.Add(sk); prawa.Controls.Add(info);
+        lewa.Controls.Add(Naglowek("Działanie"));
 
-        CheckBox gry = Pole("Pokazuj też na pełnym ekranie (gry, filmy)", u.WGrach);
+        CheckBox gry = Pole("Pokazuj zegary też na pełnym ekranie (gry, filmy)", u.WGrach);
         gry.CheckedChanged += delegate { u.WGrach = gry.Checked; zmiana(); };
-        p.Controls.Add(gry);
+        lewa.Controls.Add(gry);
 #if !PRACA
         CheckBox pods = Pole("Pokaż podsumowanie po wyjściu z gry", u.Podsumowanie);
         pods.CheckedChanged += delegate { u.Podsumowanie = pods.Checked; zmiana(); };
-        p.Controls.Add(pods);
+        lewa.Controls.Add(pods);
 
-        bool jest; using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Run)) jest = k != null && k.GetValue(Klucz) != null;
-        CheckBox start = Pole("Uruchamiaj razem z Windows", jest);
-        start.CheckedChanged += delegate
-        {
-            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(Run))
-                if (start.Checked) k.SetValue(Klucz, "\"" + Application.ExecutablePath + "\" --autostart");
-                else k.DeleteValue(Klucz, false);
-        };
-        p.Controls.Add(start);
+        CheckBox start = Pole("Uruchamiaj razem z Windows", StartZWindows.Wlaczony);
+        start.CheckedChanged += delegate { StartZWindows.Ustaw(start.Checked); };
+        lewa.Controls.Add(start); Podpowiedzi.Dodaj(p);
 
 #endif
         Button ok = Przycisk("Gotowe", delegate { Close(); }); ok.Margin = new Padding(3, 12, 3, 3);
-        p.Controls.Add(ok); AcceptButton = ok; CancelButton = ok;
-        Controls.Add(p);
+#if !PRACA
+        Button pomoc = Przycisk("Pomoc", delegate { Close(); if (Pomoc != null) Pomoc(); }); pomoc.Margin = ok.Margin;
+        FlowLayoutPanel dol = new FlowLayoutPanel(); dol.AutoSize = true; dol.AutoSizeMode = AutoSizeMode.GrowAndShrink; dol.WrapContents = false; dol.Margin = new Padding(0); dol.Controls.Add(ok); dol.Controls.Add(pomoc); p.Controls.Add(dol);
+        Button pulpit = null; pulpit = Przycisk("Dodaj skrót na pulpit", delegate { bool byl; string blad = Skrot.Dodaj(out byl); pulpit.Text = blad != null ? "Nie udało się dodać skrótu" : byl ? "Skrót już jest na pulpicie" : "Skrót dodany"; pulpit.Enabled = false; }); pulpit.Margin = ok.Margin; dol.Controls.Add(pulpit);
+        Button akt = Przycisk("Aktualizuj widget", delegate { if (Aktualizuj != null) Aktualizuj(); }); akt.Margin = ok.Margin; dol.Controls.Add(akt); Podpowiedzi.Dodaj(dol);
+#else
+        p.Controls.Add(ok);
+#endif
+        AcceptButton = ok; CancelButton = ok;
+        Controls.Add(p); Wyglad.Okno(this);
         Load += delegate
         {
             if (p.Height + 28 <= ClientSize.Height) return; // mieści się w całości
@@ -256,6 +320,7 @@ class OknoUstawien : Form
         };
     }
 
+    static FlowLayoutPanel Kolumna(int odstep) { FlowLayoutPanel k = new FlowLayoutPanel(); k.FlowDirection = FlowDirection.TopDown; k.WrapContents = false; k.AutoSize = true; k.AutoSizeMode = AutoSizeMode.GrowAndShrink; k.Margin = new Padding(odstep, 0, 0, 0); return k; }
     Label Naglowek(string s)
     {
         Label l = new Label(); l.Text = s; l.AutoSize = true; l.Font = new Font(Font, FontStyle.Bold); l.Margin = new Padding(3, 10, 3, 4); return l;
@@ -600,7 +665,7 @@ class OknoPodsumowania : Form
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
         BackColor = tlo; Text = "Podsumowanie gry"; AutoScaleMode = AutoScaleMode.None;
         AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; Padding = new Padding((int)(12 * skala));
-        Font f = new Font("Consolas", 14 * skala, FontStyle.Bold, GraphicsUnit.Pixel);
+        Font f = new Font("Segoe UI", 14 * skala, FontStyle.Bold, GraphicsUnit.Pixel); Wyglad.Zaokraglij(this);
         TableLayoutPanel t = new TableLayoutPanel(); t.AutoSize = true; t.AutoSizeMode = AutoSizeMode.GrowAndShrink; t.ColumnCount = 2;
         t.Location = new Point(Padding.Left, Padding.Top);
         int min = (int)Math.Round((g.Koniec - g.Start).TotalMinutes);
@@ -661,9 +726,9 @@ class Okno : Form
     static readonly Color Zielony = Color.FromArgb(60, 255, 110), Czerwony = Color.FromArgb(255, 70, 60), Zolty = Color.FromArgb(255, 210, 50),
                           Przygaszony = Color.FromArgb(125, 170, 135), Tlo = Color.FromArgb(12, 16, 13);
     readonly float skala;
-    readonly Font font;
+    StylZegarow styl; Font font; readonly List<Pasek> paski = new List<Pasek>(); // paski pod odczytami w procentach
     readonly NotifyIcon tray = new NotifyIcon();
-    readonly Icon ikonaOk, ikonaZle;
+    readonly Icon ikonaOk, ikonaZle, ikonaOkien; // kropki są obok zegara, a okna mają ikonę programu
     readonly bool alarm; readonly string zrzut;
     volatile bool koniec, ukryty, brakSieci;
     readonly Ustawienia ust = Ustawienia.Wczytaj();
@@ -672,7 +737,7 @@ class Okno : Form
     volatile Gra gra; Gra ostatnia; OknoPodsumowania oknoPods;
 #endif
 #if !PRACA
-    OknoPorzadki oknoPorz; OknoAutostart oknoStart; OknoInformacje oknoInf; OknoPrzeglad oknoPrz; OknoProgramy oknoProg; OknoLacza oknoLacza; bool byloMalo;
+    OknoPorzadki oknoPorz; OknoInformacje oknoInf; OknoLacza oknoLacza; bool byloMalo;
 #endif
 #if !PRACA
     StanDysku chory; OknoInfo oknoDysk; // chory: dysk z problemem albo null
@@ -682,13 +747,15 @@ class Okno : Form
         this.alarm = alarm; this.zrzut = zrzut;
         if (!Array.Exists(w, ust.Widac)) ust.Pokazuj(w[0], true); // np. ustawienia przyniesione z innego komputera
         using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) skala = g.DpiX / 96f;
-        font = new Font("Consolas", 14 * skala, FontStyle.Bold, GraphicsUnit.Pixel);
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; MaximizeBox = false;
         StartPosition = FormStartPosition.Manual; BackColor = Tlo;
         Text = "Widget stanu";
         Ustaw();
-        ikonaOk = Kropka(Zielony); ikonaZle = Kropka(Czerwony);
+        ikonaOk = Kropka(Zielony); ikonaZle = Kropka(Czerwony); ikonaOkien = ikonaOk;
+#if !PRACA
+        try { ikonaOkien = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? ikonaOk; } catch { }
+#endif
         if (zrzut == null) Menu_();
         SystemEvents.DisplaySettingsChanged += delegate { try { BeginInvoke((MethodInvoker)Ustaw); } catch { } };
     }
@@ -699,7 +766,7 @@ class Okno : Form
     // więc po ukryciu wierszy widget zostaje przy swoim rogu.
     void Ustaw()
     {
-        Size z; Uloz(out z);
+        WezStyl(); Size z; Uloz(out z);
         Rectangle a = (ZapisanyEkran() ?? Screen.PrimaryScreen).WorkingArea; a.Inflate(-S(10), -S(10));
         Point p = new Point(a.Left + (a.Width - z.Width) * Ustawienia.MiejsceX[ust.Miejsce] / 2, a.Top + (a.Height - z.Height) * Ustawienia.MiejsceY[ust.Miejsce] / 2);
         if (ust.WlasnaPozycja)
@@ -713,12 +780,27 @@ class Okno : Form
         Rysuj();
     }
 
+    void WezStyl()
+    {
+        StylZegarow s = StylZegarow.Lista[ust.Styl]; if (s == styl) return; styl = s; Wys = s.Linia; if (font != null) font.Dispose();
+        font = new Font(s.Kroj, (float)(s.Rozmiar * skala), FontStyle.Bold, GraphicsUnit.Pixel); // gdy nie ma tej czcionki, Windows da zwykłą
+    }
+    // Układ liczy na stałych barwach, a styl podmienia je dopiero przy rysowaniu.
+    Color Kolor(Color c) { return c == Zielony ? styl.Liczby : c == Przygaszony ? styl.Opisy : c == Zolty ? styl.Zolty : c == Czerwony ? styl.Czerwony : c; }
+
+    class Pasek { public double X, Y, Szer; public int Ile; public Color C; }
+    void DodajPasek(Wiersz x, double lewa, double prawa, int linia)
+    {
+        int n; if (!styl.Paski || !x.Wartosc.EndsWith("%") || !int.TryParse(x.Wartosc.TrimEnd((char)37, (char)32), out n)) return;
+        Pasek p = new Pasek(); p.X = lewa; p.Szer = prawa - lewa; p.Y = 6 + linia * Wys + 19; p.Ile = Math.Max(0, Math.Min(100, n)); p.C = Barwa(x.ZlaWartosc, x.ZoltaWartosc, Color.FromArgb(70, 210, 120)); paski.Add(p);
+    }
+
     string NazwaWiersza(int i) { return ust.Nazwa(w[i]); }
 
     Screen ZapisanyEkran() { return Array.Find(Screen.AllScreens, delegate(Screen s) { return s.DeviceName == ust.Ekran; }); }
 
     class Tekst { public string S; public Color C; public double X, Y; public bool DoPrawej; }
-    const double Zn = 7.8, Mar = 8; const int Wys = 19; // szerokość znaku, margines i wysokość linii przed skalowaniem
+    const double Zn = 7.8, Mar = 8; static int Wys = 19; // szerokość znaku, margines i wysokość linii przed skalowaniem
 
     static void Dodaj(List<Tekst> l, string s, Color c, double x, int linia, bool doPrawej)
     {
@@ -738,7 +820,7 @@ class Okno : Form
     // Rozstawia napisy w wybranym układzie i podaje potrzebny rozmiar okna.
     List<Tekst> Uloz(out Size z)
     {
-        List<Tekst> l = new List<Tekst>(); double szer; int linie = 0;
+        List<Tekst> l = new List<Tekst>(); double szer; int linie = 0; paski.Clear();
         if (ust.Uklad >= 2) szer = UlozPoziomo(l, ust.Uklad == 3, ref linie);
         else if (ust.Uklad == 1) szer = UlozWasko(l, ref linie);
         else szer = UlozSzeroko(l, ref linie);
@@ -756,6 +838,7 @@ class Okno : Form
             if (i == NrNet) Dodaj(l, x.Wartosc, Barwa(x.ZlaWartosc, x.ZoltaWartosc, Zielony), 108 + dod, nr, false);
             else Dodaj(l, x.Wartosc, Barwa(x.ZlaWartosc, x.ZoltaWartosc, Zielony), i == NrPing ? prawa : 142 + dod, nr, true);
             if (x.Dodatek != "") Dodaj(l, x.Dodatek, Barwa(x.ZlyDodatek, x.ZoltyDodatek, Zielony), prawa, nr, true);
+            DodajPasek(x, Mar, prawa, nr);
             nr++; if (x.Winny != "") Dodaj(l, "→ " + x.Winny, Czerwony, prawa, nr++, true);
         }
         return prawa + Mar;
@@ -774,7 +857,7 @@ class Okno : Form
             Wiersz x = w[i]; if (!ust.Widac(x)) continue; Color c = Barwa(x.ZlaWartosc, x.ZoltaWartosc, Zielony);
             if (SamRuch(x, i)) { Dodaj(l, x.Wartosc, c, Mar, nr++, false); continue; }
             Dodaj(l, NazwaWiersza(i), Barwa(x.ZlaWartosc || x.ZlyDodatek, x.ZoltaWartosc || x.ZoltyDodatek, Przygaszony), Mar, nr, false);
-            Dodaj(l, x.Wartosc, c, prawa, nr++, true);
+            DodajPasek(x, Mar, prawa, nr); Dodaj(l, x.Wartosc, c, prawa, nr++, true);
             if (PokazDodatek(x, i))
             {
                 if (x.Dodatek.EndsWith("°C")) Dodaj(l, "TEMP.", Barwa(x.ZlyDodatek, x.ZoltyDodatek, Przygaszony), Mar, nr, false);
@@ -799,7 +882,7 @@ class Okno : Form
             double dl = (zn + zw + zd + (kto == "" ? 0 : 1 + kto.Length)) * Zn;
             if (x0 > Mar && x0 + dl + Mar + 4 > max) { nr++; x0 = Mar; }
             Dodaj(l, n, Barwa(x.ZlaWartosc || x.ZlyDodatek, x.ZoltaWartosc || x.ZoltyDodatek, Przygaszony), x0, nr, false);
-            Color c = Barwa(x.ZlaWartosc, x.ZoltaWartosc, Zielony); double kw = x0 + (zn + zw) * Zn;
+            Color c = Barwa(x.ZlaWartosc, x.ZoltaWartosc, Zielony); double kw = x0 + (zn + zw) * Zn; DodajPasek(x, x0, kw + zd * Zn, nr);
             if (i == NrNet) Dodaj(l, x.Wartosc, c, x0 + zn * Zn, nr, false); else Dodaj(l, x.Wartosc, c, kw, nr, true);
             if (dodatek) Dodaj(l, x.Dodatek, Barwa(x.ZlyDodatek, x.ZoltyDodatek, Zielony), kw + zd * Zn, nr, true);
             if (kto != "") Dodaj(l, kto, Czerwony, kw + (zd + 1) * Zn, nr, false);
@@ -808,52 +891,27 @@ class Okno : Form
         nr++; return szer + Mar + 4;
     }
 #if !PRACA
-    void PokazMiejsca() { PokazPorzadki(); oknoPorz.PokazMiejsca(); }
-
-    void PokazPrzeglad()
-    {
-        if (oknoPrz != null) { oknoPrz.WindowState = FormWindowState.Normal; oknoPrz.Activate(); return; }
-        oknoPrz = new OknoPrzeglad(ikonaOk, Przeglad.Punkty(PokazPorzadki, PokazMiejsca, PokazAutostart));
-        oknoPrz.FormClosed += delegate { oknoPrz = null; };
-        oknoPrz.Show();
-    }
-
     void PokazLacze()
     {
         if (oknoLacza != null) { oknoLacza.WindowState = FormWindowState.Normal; oknoLacza.Activate(); return; }
-        oknoLacza = new OknoLacza(ikonaOk);
+        oknoLacza = new OknoLacza(ikonaOkien);
         oknoLacza.FormClosed += delegate { oknoLacza = null; };
         oknoLacza.Show();
-    }
-
-    void PokazProgramy()
-    {
-        if (oknoProg != null) { oknoProg.WindowState = FormWindowState.Normal; oknoProg.Activate(); return; }
-        oknoProg = new OknoProgramy(ikonaOk);
-        oknoProg.FormClosed += delegate { oknoProg = null; };
-        oknoProg.Show();
     }
 
     void PokazInformacje()
     {
         if (oknoInf != null) { oknoInf.WindowState = FormWindowState.Normal; oknoInf.Activate(); return; }
-        oknoInf = new OknoInformacje(ikonaOk);
+        oknoInf = new OknoInformacje(ikonaOkien);
         oknoInf.FormClosed += delegate { oknoInf = null; };
         oknoInf.Show();
     }
 
-    void PokazAutostart()
+    // nr: zakładka do otwarcia, -1 zostawia tę, która jest.
+    void PokazPorzadki(int nr)
     {
-        if (oknoStart != null) { oknoStart.WindowState = FormWindowState.Normal; oknoStart.Activate(); return; }
-        oknoStart = new OknoAutostart(ikonaOk);
-        oknoStart.FormClosed += delegate { oknoStart = null; };
-        oknoStart.Show();
-    }
-
-    void PokazPorzadki()
-    {
-        if (oknoPorz != null) { oknoPorz.WindowState = FormWindowState.Normal; oknoPorz.Activate(); return; }
-        oknoPorz = new OknoPorzadki(ikonaOk);
+        if (oknoPorz != null) { if (nr >= 0) oknoPorz.Pokaz(nr); oknoPorz.WindowState = FormWindowState.Normal; oknoPorz.Activate(); return; }
+        oknoPorz = new OknoPorzadki(ikonaOkien); if (nr >= 0) oknoPorz.Pokaz(nr);
         oknoPorz.FormClosed += delegate { oknoPorz = null; };
         oknoPorz.Show();
     }
@@ -863,7 +921,7 @@ class Okno : Form
     {
         if (!malo || byloMalo || !tray.Visible || PelnyEkran()) return;
         byloMalo = true;
-        new OknoInfo("Mało miejsca na " + Sprzet.Systemowy + ":", "Zostało mniej niż " + Progi.WolneNaCZolte + " GB wolnego miejsca.", "Otwórz Porządki", PokazPorzadki, ikonaZle).Show();
+        new OknoInfo("Mało miejsca na " + Sprzet.Systemowy + ":", "Zostało mniej niż " + Progi.WolneNaCZolte + " GB wolnego miejsca.", "Otwórz Porządki", delegate { PokazPorzadki(OknoPorzadki.Czyszczenie); }, ikonaZle).Show();
     }
 
     // Sprawdza dysk chwilę po starcie i potem co godzinę; powiadamia najwyżej raz dziennie i nie w trakcie gry.
@@ -881,6 +939,26 @@ class Okno : Form
                 Zdrowie.ZapiszDzien(); PokazProblemDysku();
             });
             Thread.Sleep(3600000);
+        }
+    }
+
+    OknoInfo oknoAnty;
+
+    // Antywirus sprawdza co pół godziny, a gdy coś jest nie tak, co 5 minut. Ostrzega najwyżej raz dziennie i nie w trakcie gry.
+    void PilnujAntywirusa()
+    {
+        StrazAntywirusa straz = new StrazAntywirusa(); bool test = StrazAntywirusa.Test; Thread.Sleep(test ? 1000 : 120000);
+        while (!koniec)
+        {
+            Punkt p = StrazAntywirusa.Stan(); bool teraz = straz.Potwierdzony(p.Ocena);
+            Pokaz(delegate
+            {
+                if (p.Ocena == Ocena.Dobrze && oknoAnty != null) { oknoAnty.Close(); return; } // już naprawione
+                if (!teraz || oknoAnty != null || !test && Zdrowie.DzisAntywirus || !tray.Visible || PelnyEkran()) return;
+                if (!test) Zdrowie.ZapiszAntywirus();
+                oknoAnty = StrazAntywirusa.Okno(p.Ocena == Ocena.Zle, ikonaZle); oknoAnty.FormClosed += delegate { oknoAnty = null; }; oknoAnty.Show();
+            });
+            Thread.Sleep(test ? 1000 : straz.Podejrzany ? 300000 : 1800000);
         }
     }
 
@@ -943,7 +1021,7 @@ class Okno : Form
     {
         if (ostatnia == null) return;
         if (oknoPods != null) oknoPods.Close();
-        OknoPodsumowania o = oknoPods = new OknoPodsumowania(ostatnia, skala, Tlo, Zielony, Zolty, Czerwony, Przygaszony);
+        OknoPodsumowania o = oknoPods = new OknoPodsumowania(ostatnia, skala, Wyglad.Menu, Zielony, Zolty, Czerwony, Przygaszony);
         o.FormClosed += delegate { if (oknoPods == o) oknoPods = null; };
         Rectangle e = Screen.FromRectangle(Bounds).WorkingArea; Size z = o.PreferredSize;
         int y = Top - z.Height - S(8); if (y < e.Top) y = Bottom + S(8);
@@ -973,12 +1051,23 @@ class Okno : Form
     {
         if (oknoUst != null) { oknoUst.Activate(); return; }
         oknoUst = new OknoUstawien(ust, w, delegate { ust.Zapisz(); Ustaw(); Widocznosc(); },
-            UstawMiejsce, ZmienSkrot, ikonaOk);
+            UstawMiejsce, ZmienSkrot, ikonaOkien);
+#if !PRACA
+        oknoUst.Pomoc = delegate { PokazPorzadki(OknoPorzadki.Pomoc); }; oknoUst.Aktualizuj = PokazAktualizacje;
+#endif
         oknoUst.FormClosed += delegate { oknoUst = null; Edycja(false); };
         ukryty = false; Edycja(true);
         oknoUst.Show(); oknoUst.Activate();
     }
 
+#if !PRACA
+    OknoAktualizacji oknoAkt;
+    void PokazAktualizacje()
+    {
+        if (oknoAkt != null) { oknoAkt.Activate(); return; }
+        oknoAkt = new OknoAktualizacji(ikonaOkien, delegate { return oknoPorz != null && oknoPorz.Pracuje; }, Close); oknoAkt.FormClosed += delegate { oknoAkt = null; }; oknoAkt.Show(); oknoAkt.Activate();
+    }
+#endif
     bool WlaczSkrot(Keys s)
     {
         Win.UnregisterHotKey(Handle, 1);
@@ -1032,32 +1121,33 @@ class Okno : Form
     void Menu_()
     {
         ContextMenuStrip m = new ContextMenuStrip();
-        ToolStripMenuItem pokaz = new ToolStripMenuItem("Pokazuj widget"); pokaz.Checked = true;
+        ToolStripMenuItem pokaz = new ToolStripMenuItem("Pokazuj zegary"); pokaz.Checked = true;
         pokaz.Click += delegate { ukryty = !ukryty; Widocznosc(); };
 #if !PRACA
         ToolStripMenuItem inf = new ToolStripMenuItem("Informacje o systemie…"); inf.Click += delegate { PokazInformacje(); };
-        ToolStripMenuItem autos = new ToolStripMenuItem("Autostart…"); autos.Click += delegate { PokazAutostart(); };
-        ToolStripMenuItem porz = new ToolStripMenuItem("Porządki…"); porz.Click += delegate { PokazPorzadki(); };
-        ToolStripMenuItem pods = new ToolStripMenuItem("Podsumowanie ostatniej gry"); pods.Click += delegate { PokazPodsumowanie(); };
-        ToolStripMenuItem dys = new ToolStripMenuItem("Problem z dyskiem…"); dys.ForeColor = Color.Firebrick; dys.Click += delegate { PokazProblemDysku(); };
-        ToolStripMenuItem co = new ToolStripMenuItem("Co zajmuje miejsce…"); co.Click += delegate { PokazMiejsca(); };
-        ToolStripMenuItem prz = new ToolStripMenuItem("Przegląd komputera…"); prz.Click += delegate { PokazPrzeglad(); };
-        ToolStripMenuItem prog = new ToolStripMenuItem("Odinstaluj programy…"); prog.Click += delegate { PokazProgramy(); };
+        ToolStripMenuItem porz = new ToolStripMenuItem("Porządki…"); porz.Click += delegate { PokazPorzadki(-1); };
+        ToolStripMenuItem dys = new ToolStripMenuItem("Problem z dyskiem…"); dys.ForeColor = Wyglad.Prosty ? Color.Firebrick : Color.FromArgb(255, 120, 110); dys.Click += delegate { PokazProblemDysku(); };
         ToolStripMenuItem lacze = new ToolStripMenuItem("Test internetu…"); lacze.Click += delegate { PokazLacze(); };
-        m.Opening += delegate { pokaz.Checked = !ukryty; pods.Enabled = ostatnia != null; dys.Visible = chory != null; };
+        ToolStripMenuItem pomoc = new ToolStripMenuItem("Pomoc…"); pomoc.Click += delegate { PokazPorzadki(OknoPorzadki.Pomoc); };
+        ToolStripMenuItem akt = new ToolStripMenuItem("Aktualizuj widget…"); akt.Click += delegate { PokazAktualizacje(); };
+        m.Opening += delegate { pokaz.Checked = !ukryty; dys.Visible = chory != null; };
 #else
         m.Opening += delegate { pokaz.Checked = !ukryty; };
 #endif
-        ToolStripMenuItem ustaw = new ToolStripMenuItem("Ustawienia…"); ustaw.Font = new Font(ustaw.Font, FontStyle.Bold);
+        ToolStripMenuItem ustaw = new ToolStripMenuItem("Ustawienia zegarów…"); ustaw.Font = new Font(ustaw.Font, FontStyle.Bold);
         ustaw.Click += delegate { PokazUstawienia(); };
         ToolStripMenuItem zamknij = new ToolStripMenuItem("Zamknij widget");
-        zamknij.Click += delegate { Close(); };
 #if !PRACA
-        m.Items.AddRange(new ToolStripItem[] { dys, prz, porz, co, prog, autos, lacze, inf, new ToolStripSeparator(), ustaw, pokaz, pods, new ToolStripSeparator(), zamknij });
+        zamknij.Click += delegate { if (oknoPorz != null && oknoPorz.Pracuje) { PokazPorzadki(-1); oknoPorz.Poczekaj(); } else Close(); };
+#else
+        zamknij.Click += delegate { Close(); };
+#endif
+#if !PRACA
+        m.Items.AddRange(new ToolStripItem[] { dys, porz, lacze, inf, new ToolStripSeparator(), ustaw, pokaz, pomoc, akt, new ToolStripSeparator(), zamknij });
 #else
         m.Items.AddRange(new ToolStripItem[] { ustaw, pokaz, new ToolStripSeparator(), zamknij });
 #endif
-        tray.ContextMenuStrip = m; tray.Icon = ikonaOk; tray.Text = "Widget stanu komputera"; tray.Visible = true;
+        Wyglad.UbierzMenu(m); ustaw.Font = new Font(m.Font, FontStyle.Bold); tray.ContextMenuStrip = m; tray.Icon = ikonaOk; tray.Text = "Widget stanu komputera"; tray.Visible = true;
         tray.DoubleClick += delegate { PokazUstawienia(); };
     }
     // Przezroczysty dla myszy, bez paska zadań i bez zabierania aktywności innym oknom.
@@ -1090,7 +1180,9 @@ class Okno : Form
     {
         base.OnShown(e); Rysuj();
 #if !PRACA
-        Watek(Pomiary); Watek(Siec); if (zrzut == null) Watek(PilnujDysku);
+        Watek(Pomiary); Watek(Siec); if (zrzut == null) { Watek(PilnujDysku); Watek(PilnujAntywirusa); }
+        if (Program.PoAktualizacji) tray.ShowBalloonTip(5000, "Widget zaktualizowany", "Masz teraz wersję " + NowaWersja.Napis(NowaWersja.Moja) + ".", ToolTipIcon.Info);
+        if (zrzut == null && Program.Zwykly && ust.Nowe) { OknoPowitalne pow = new OknoPowitalne(ikonaOkien); pow.FormClosed += delegate { ust.Nowe = false; ust.Zapisz(); }; pow.Show(); }
 #else
         Watek(Pomiary); Watek(Siec);
 #endif
@@ -1109,7 +1201,7 @@ class Okno : Form
             while (true) { Program.Sygnal.WaitOne(); Pokaz(PokazUstawienia); }
 #endif
 #if !PRACA
-            while (true) { int n = WaitHandle.WaitAny(s); if (n == 0) Pokaz(PokazUstawienia); else if (n == 1) Pokaz(PokazPorzadki); else Pokaz(PokazAutostart); }
+            while (true) { int n = WaitHandle.WaitAny(s); if (n == 0) Pokaz(PokazUstawienia); else if (n == 1) Pokaz(delegate { PokazPorzadki(-1); }); else Pokaz(delegate { PokazPorzadki(OknoPorzadki.Autost); }); }
 #endif
         });
     }
@@ -1148,9 +1240,8 @@ class Okno : Form
 
     void Siec()
     {
-        string[] cele = { "1.1.1.1", "8.8.8.8" };
         int bledy = 0;
-        using (Ping p = new Ping())
+        using (Odpowiedz o = new Odpowiedz("1.1.1.1", "8.8.8.8"))
             while (!koniec)
             {
 #if !PRACA
@@ -1158,12 +1249,7 @@ class Okno : Form
 #else
                 if (!ust.Widac(w[NrPing])) { brakSieci = false; bledy = 0; Thread.Sleep(1000); continue; }
 #endif
-                long ms = -1;
-                foreach (string cel in cele)
-                {
-                    try { PingReply r = p.Send(cel, 1000); if (r.Status == IPStatus.Success) { ms = r.RoundtripTime; break; } }
-                    catch { }
-                }
+                long ms = o.Zmierz();
                 bledy = ms >= 0 ? 0 : bledy + 1;
                 Wiersz a = new Wiersz("", ms >= 0 ? ms + " ms" : "brak");
                 a.ZlaWartosc = ms < 0 || ms >= Progi.Ping; a.ZoltaWartosc = ms >= Progi.PingZolty;
@@ -1205,7 +1291,7 @@ class Okno : Form
         Bitmap b = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
         using (Graphics g = Graphics.FromImage(b))
         using (GraphicsPath p = new GraphicsPath())
-        using (SolidBrush tlo = new SolidBrush(Color.FromArgb(255 * (100 - ust.Przezroczystosc) / 100, Tlo)))
+        using (SolidBrush tlo = new SolidBrush(Color.FromArgb(255 * (100 - ust.Przezroczystosc) / 100, styl.Tlo)))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAlias;
             int r = S(16), sz = Width - 1, wy = Height - 1;
@@ -1213,7 +1299,11 @@ class Okno : Form
             p.AddArc(sz - r, wy - r, r, r, 0, 90); p.AddArc(0, wy - r, r, r, 90, 90);
             p.CloseFigure(); g.FillPath(tlo, p);
             if (edycja) using (Pen ramka = new Pen(Zielony, 2 * skala)) g.DrawPath(ramka, p);
-            Size z; foreach (Tekst x in Uloz(out z)) if (x.S != "") Napis(g, x.S, x.C, S(x.X), S(x.Y), x.DoPrawej);
+            Size z; List<Tekst> napisy = Uloz(out z);
+            foreach (Pasek q in paski)
+                using (SolidBrush t1 = new SolidBrush(Color.FromArgb(styl.Jasny ? 60 : 70, styl.Opisy))) using (SolidBrush t2 = new SolidBrush(Kolor(q.C)))
+                { float py = S(q.Y), ps = (float)(q.Szer * skala), pg = Math.Max(2, S(3)); g.FillRectangle(t1, S(q.X), py, ps, pg); g.FillRectangle(t2, S(q.X), py, ps * q.Ile / 100f, pg); }
+            foreach (Tekst x in napisy) if (x.S != "") Napis(g, x.S, Kolor(x.C), S(x.X), S(x.Y), x.DoPrawej);
         }
         return b;
     }
@@ -1223,12 +1313,18 @@ class Okno : Form
     {
         using (GraphicsPath p = new GraphicsPath())
         using (StringFormat f = new StringFormat())
-        using (Pen obwodka = new Pen(Color.FromArgb(200, 0, 0, 0), 3 * skala))
+        using (Pen obwodka = new Pen(styl.Obwodka, 3 * skala))
         using (SolidBrush b = new SolidBrush(c))
         {
             if (doPrawej) f.Alignment = StringAlignment.Far;
             obwodka.LineJoin = LineJoin.Round;
+            bool klasyczna = styl.Kroj == "Consolas"; if (!klasyczna) { p.FillMode = FillMode.Winding; y += 2 * skala; } // ta czcionka ma nachodzące na siebie kreski i leży wyżej
             p.AddString(s, font.FontFamily, (int)FontStyle.Bold, font.Size, new PointF(x, y), f);
+            if (!klasyczna) // litery różnej szerokości: za długi napis zwężam do miejsca, które przewidział układ
+            {
+                float max = (float)(s.Length * Zn * skala), ma = p.GetBounds().Width;
+                if (ma > max) using (Matrix m = new Matrix()) { m.Translate(x, 0); m.Scale(max / ma, 1); m.Translate(-x, 0); p.Transform(m); }
+            }
             g.DrawPath(obwodka, p); g.FillPath(b, p);
         }
     }
@@ -1262,22 +1358,27 @@ static class Program
 {
 #if !PRACA
     public static EventWaitHandle Sygnal, SygnalPorzadki, SygnalAutostart;
-    public static int TestPid; public static bool TestZolty;
+    public static int TestPid; public static bool PoAktualizacji; public static bool TestZolty, Zwykly; // Zwykly: uruchomił go człowiek, a nie Windows albo test
 
     [STAThread]
     static void Main(string[] a)
     {
         // Uruchamiane po zgodzie administratora: jedna zmiana w autostarcie i koniec.
         if (a.Length == 2 && a[0] == "--zmien-start") { Environment.Exit(Start.ZmienJakoAdministrator(a[1])); return; }
+        if (a.Length == 2 && a[0] == "--popraw-ustawienie") { Environment.Exit(Bezpieczenstwo.JakoAdministrator(a[1])); return; }
+        if (a.Length == 1 && a[0] == "--punkt-przywracania") { Environment.Exit(PunktPrzywracania.JakoAdministrator()); return; }
+        if (a.Length == 2 && a[0] == "--pasek-wiadomosci") { Environment.Exit(Dodatki.PasekJakoAdministrator(a[1])); return; }
+        if (a.Length == 3 && a[0] == "--szukanie-w-internecie") { Environment.Exit(Dodatki.SzukanieJakoAdministrator(a[1], a[2])); return; }
+        bool poAkt = a.Length == 2 && a[0] == "--po-aktualizacji"; if (poAkt) NowaWersja.Dokoncz(a[1]);
         // Tryb testowy: --zrzut plik.png [--alarm]
-        string zrzut = null; bool alarm = false, auto = Array.IndexOf(a, "--autostart") >= 0;
+        string zrzut = null; bool alarm = false, auto = poAkt || Array.IndexOf(a, "--autostart") >= 0;
         for (int i = 0; i < a.Length; i++)
-        { if (a[i] == "--alarm") alarm = true; if (a[i] == "--test-dysk") Zdrowie.Test = true;
+        { if (a[i] == "--alarm") alarm = true; if (a[i] == "--test-dysk") Zdrowie.Test = true; if (a[i] == "--test-antywirus") StrazAntywirusa.Test = true;
           if (a[i] == "--test-pid" && i + 1 < a.Length) TestPid = int.Parse(a[i + 1]);
           if (a[i] == "--test-progi") { Progi.Procesor = 5; Progi.Pamiec = 5; TestZolty = true; } if (a[i] == "--zrzut" && i + 1 < a.Length) zrzut = a[++i]; }
         int sp = Array.IndexOf(a, "--test-sprzet"); Sprzet.Wykryj(sp >= 0 && sp + 1 < a.Length ? a[sp + 1] : null);
         bool pierwszy;
-        using (Mutex m = new Mutex(true, zrzut == null && TestPid == 0 && !Zdrowie.Test && sp < 0 ? "WidgetStanuKomputera" : "WidgetStanuTest" + Guid.NewGuid(), out pierwszy))
+        using (Mutex m = new Mutex(true, zrzut == null && TestPid == 0 && !Zdrowie.Test && !StrazAntywirusa.Test && sp < 0 ? "WidgetStanuKomputera" : "WidgetStanuTest" + Guid.NewGuid(), out pierwszy))
         {
             Sygnal = new EventWaitHandle(false, EventResetMode.AutoReset, "WidgetStanuUstawienia");
             SygnalPorzadki = new EventWaitHandle(false, EventResetMode.AutoReset, "WidgetStanuPorzadki");
@@ -1287,7 +1388,8 @@ static class Program
             if (!pierwszy) { if (!auto) Sygnal.Set(); return; }
             Win.SetProcessDPIAware();
             Application.EnableVisualStyles();
-            Application.Run(new Okno(alarm, zrzut));
+            Zwykly = !auto && !alarm && TestPid == 0 && sp < 0 && !Zdrowie.Test && !StrazAntywirusa.Test;
+            PoAktualizacji = poAkt; Application.Run(new Okno(alarm, zrzut));
         }
     }
 #else

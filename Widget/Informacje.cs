@@ -1,4 +1,4 @@
-// Okno „Informacje o systemie”: podstawowe dane o komputerze w jednym miejscu.
+﻿// Okno „Informacje o systemie”: podstawowe dane o komputerze w jednym miejscu.
 // Nie pokazuje numerów seryjnych ani nazwy użytkownika, więc tekst można bezpiecznie komuś wysłać.
 using System;
 using System.Collections.Generic;
@@ -114,7 +114,7 @@ static class Informacje
 
 class OknoInformacje : Form
 {
-    readonly TableLayoutPanel t = new TableLayoutPanel(); readonly Label stan = new Label(); readonly Button kopiuj = new Button();
+    readonly TableLayoutPanel t = new TableLayoutPanel(); readonly Label stan = new Label(); readonly Button kopiuj = new Button(); ZnakPracy znak;
     public bool Gotowe;
 
     public OknoInformacje(Icon ikona)
@@ -123,12 +123,15 @@ class OknoInformacje : Form
         FormBorderStyle = FormBorderStyle.FixedDialog; AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; StartPosition = FormStartPosition.CenterScreen;
         Padding = new Padding(14);
         FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false; p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink; p.Location = new Point(14, 14);
+        float sk; using (Graphics r = Graphics.FromHwnd(IntPtr.Zero)) sk = r.DpiX / 96f;
+        Wyglad.Tytul(p, "Informacje o systemie", "Bez numerów seryjnych i nazwy użytkownika, więc możesz to komuś wysłać");
+        znak = new ZnakPracy(sk); znak.Size = new Size((int)(430 * sk), (int)(40 * sk)); znak.Margin = new Padding(3, 0, 3, 10); znak.Ustaw(Praca.Trwa, "Sprawdzam…"); p.Controls.Add(znak); Wyglad.Linie(t);
         t.ColumnCount = 2; t.AutoSize = true; t.AutoSizeMode = AutoSizeMode.GrowAndShrink; t.Margin = new Padding(0, 0, 0, 8); t.MinimumSize = new Size(420, 0); p.Controls.Add(t);
         FlowLayoutPanel g = new FlowLayoutPanel(); g.AutoSize = true; g.WrapContents = false; g.Margin = new Padding(0);
         kopiuj.Text = "Kopiuj"; kopiuj.AutoSize = true; kopiuj.Padding = new Padding(8, 2, 8, 2); kopiuj.Enabled = false; g.Controls.Add(kopiuj);
         Button z = new Button(); z.Text = "Zamknij"; z.AutoSize = true; z.Padding = new Padding(8, 2, 8, 2); z.Click += delegate { Close(); }; g.Controls.Add(z); CancelButton = z;
-        stan.AutoSize = true; stan.Anchor = AnchorStyles.Left; stan.Text = "Sprawdzam…"; g.Controls.Add(stan);
-        p.Controls.Add(g); Controls.Add(p);
+        stan.AutoSize = true; stan.Anchor = AnchorStyles.Left; g.Controls.Add(stan);
+        p.Controls.Add(g); Controls.Add(p); Wyglad.Okno(this);
     }
 
     protected override void OnShown(EventArgs e)
@@ -151,7 +154,7 @@ class OknoInformacje : Form
             Label b = new Label(); b.Text = w[1]; b.AutoSize = true; b.Margin = new Padding(3, 5, 3, 5); b.UseMnemonic = false;
             t.Controls.Add(a, 0, n); t.Controls.Add(b, 1, n++); poprzedni = w[0];
         }
-        t.ResumeLayout(true); stan.Text = ""; kopiuj.Enabled = true;
+        t.ResumeLayout(true); znak.Ustaw(Praca.Gotowe, "Gotowe"); kopiuj.Enabled = true;
         kopiuj.Click += delegate { try { Clipboard.SetText(Informacje.JakoTekst(l)); stan.Text = "Skopiowane, możesz wkleić."; } catch { stan.Text = "Nie udało się skopiować."; } };
         Rectangle e = Screen.FromControl(this).WorkingArea; Location = new Point(e.Left + (e.Width - Width) / 2, Math.Max(e.Top, e.Top + (e.Height - Height) / 2));
         Gotowe = true;

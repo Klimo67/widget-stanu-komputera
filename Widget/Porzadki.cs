@@ -1,4 +1,4 @@
-﻿// Okno „Porządki”: czyszczenie dysku C: i sprawdzanie aktualizacji.
+﻿// Okno „Porządki” z zakładkami oraz czyszczenie dysku i sprawdzanie aktualizacji.
 // Nic nie dzieje się samo: usuwanie wymaga kliknięcia i potwierdzenia, a aktualizacja rusza dopiero po wybraniu jej z listy.
 using System;
 using System.Collections.Generic;
@@ -185,7 +185,7 @@ static class Smieci
     }
 }
 
-class Aktualizacja { public string Skad, Nazwa, Masz = "", Nowa = "", Uwagi = "", Id = ""; public bool Odradzana; }
+class Aktualizacja { public string Skad, Nazwa, Masz = "", Nowa = "", Uwagi = "", Id = ""; public bool Odradzana, Pomijana, Duza; public string Ryzyko; }
 
 static class Aktualizacje
 {
@@ -235,6 +235,18 @@ static class Aktualizacje
         return jest;
     }
 
+    // Baza wirusów wychodzi kilka razy dziennie, a Windows instaluje ją sam. Czy nie jest za stara, pilnuje wiersz „Antywirus” w Przeglądzie.
+    public static bool BazaWirusow(dynamic u)
+    {
+        try
+        {
+            foreach (dynamic k in u.Categories) if (string.Equals((string)k.CategoryID, "e0789628-ce08-4437-be74-2495b842f43b", StringComparison.OrdinalIgnoreCase)) return true;
+            foreach (dynamic b in u.KBArticleIDs) if (Convert.ToString(b) == "2267602") return true;
+        }
+        catch { }
+        return false;
+    }
+
     public static List<Aktualizacja> Windows()
     {
         List<Aktualizacja> l = new List<Aktualizacja>();
@@ -242,7 +254,7 @@ static class Aktualizacje
         dynamic wynik = sesja.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0");
         for (int i = 0; i < (int)wynik.Updates.Count; i++)
         {
-            dynamic u = wynik.Updates.Item(i);
+            dynamic u = wynik.Updates.Item(i); if (BazaWirusow(u)) continue;
             Aktualizacja a = new Aktualizacja(); a.Nazwa = u.Title; a.Skad = "Windows";
             if ((int)u.Type == 2)
             {
@@ -278,7 +290,7 @@ static class Aktualizacje
             using (System.Threading.Timer limit = new System.Threading.Timer(delegate { try { proces.Kill(); } catch { } }, null, 90000, Timeout.Infinite))
             {
                 string t = p.StandardOutput.ReadToEnd(); p.WaitForExit();
-                return Tabela(t);
+                List<Aktualizacja> l = Tabela(t); try { Powiazania.OcenAktualizacje(l, global::Programy.Lista()); } catch { } return l;
             }
         }
     }
@@ -309,8 +321,28 @@ static class Aktualizacje
     }
 }
 
+// Wspólna podstawa zakładek okna „Porządki”.
+class Zakladka : Panel
+{
+    protected readonly float sk;
+    public Zakladka()
+    {
+        using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sk = g.DpiX / 96f;
+        Font = new Font("Segoe UI", 10); Dock = DockStyle.Fill; AutoScroll = true;
+    }
+    public Action<Praca, string> Postep; protected void Zglos(Praca p, string s) { if (Postep != null) Postep(p, s); } // znak u góry okna
+    public virtual bool Pracuje { get { return false; } } // trwa usuwanie, którego nie wolno przerwać
+    public virtual void Otwarto() { } // pierwsze wejście na zakładkę
+    public virtual void Powrot() { }  // każde następne i powrót do okna
+}
+
+// Jedno okno na wszystkie porządki. Zakładki powstają dopiero przy pierwszym wejściu, więc okno otwiera się szybko.
 class OknoPorzadki : Form
 {
+    public const int Przegl = 0, Czyszczenie = 1, Aktual = 2, Zajete = 3, Progr = 4, Dodat = 5, Autost = 6, Pomoc = 7;
+    static readonly string[] Zakladki = { "Przegląd", "Czyszczenie", "Aktualizacje", "Co zajmuje miejsce", "Programy", "Dodatki Windows", "Autostart", "Pomoc" };
+    readonly Zakladka[] panele = new Zakladka[8]; bool policzone, usuwam; const int Uszkodz = 8; // druga część strony „Czyszczenie” ma własny znak
+    readonly Praca[] prace = new Praca[9]; readonly string[] opisy = new string[9]; readonly ZnakPracy znak; readonly TabControl dwa = new ZakladkiBezNaglowkow();
     static readonly string[] Nazwy = {
         "Pliki tymczasowe starsze niż 7 dni",
         "Pliki instalacyjne po aktualizacjach NVIDIA",
@@ -322,21 +354,19 @@ class OknoPorzadki : Form
     readonly FlowLayoutPanel duze = new FlowLayoutPanel(); // duże foldery tymczasowe do osobnego zaznaczenia
     readonly Label wolne = new Label(), stanCz = new Label(), stanAkt = new Label();
     readonly Button usun, sprawdz, aktualizuj; 
-    readonly ListView sterowniki, programy; readonly TabControl zakladki = new TabControl();
+    readonly ListView sterowniki, programy; readonly TabControl zakladki = new ZakladkiBezNaglowkow();
     ListView Lista { get { return zakladki.SelectedIndex == 0 ? sterowniki : programy; } }
-    readonly TabControl glowne = new TabControl(); readonly PanelMiejsca miejsca;
+    readonly TabControl glowne = new ZakladkiBezNaglowkow(); readonly MenuBoczne menu; readonly Label tytul = new Label(), podtytul = new Label(); readonly PanelMiejsca miejsca;
     readonly float sk;
     bool zajete = true;
-    readonly CheckBox odradzane = new CheckBox(); List<Aktualizacja> zWindows = new List<Aktualizacja>();
+    readonly CheckBox odradzane = new CheckBox(); List<Aktualizacja> zWindows = new List<Aktualizacja>(), zProgramow = new List<Aktualizacja>(); readonly Button pomin;
 
     public OknoPorzadki(Icon ikona)
     {
-        Text = "Porządki"; Icon = ikona; Font = new Font("Segoe UI", 10); TopMost = true;
-        AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14);
+        Text = "Porządki  ·  najedź myszą na opcję, żeby zobaczyć, do czego służy"; Icon = ikona; Font = new Font("Segoe UI", 10); TopMost = true;
+        FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
         using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sk = g.DpiX / 96f;
-        FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false;
-        p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink; p.Location = new Point(14, 14);
+        FlowLayoutPanel p = Kolumna();
 
         p.Controls.Add(Naglowek("Czyszczenie dysku " + Sprzet.Systemowy + ":"));
         wolne.AutoSize = true; wolne.Margin = new Padding(3, 0, 3, 6); p.Controls.Add(wolne);
@@ -353,7 +383,7 @@ class OknoPorzadki : Form
         usun = Guzik("Usuń zaznaczone"); usun.Enabled = false; usun.Click += delegate { Usun(); }; p.Controls.Add(usun);
         stanCz.AutoSize = true; stanCz.Margin = new Padding(3, 4, 3, 6); stanCz.Text = "Pobranych, dokumentów, zdjęć i gier nie ruszam."; p.Controls.Add(stanCz);
 
-        p.Controls.Add(Naglowek("Aktualizacje"));
+        FlowLayoutPanel cz = p; p = Kolumna();
         FlowLayoutPanel g2 = new FlowLayoutPanel(); g2.AutoSize = true; g2.AutoSizeMode = AutoSizeMode.GrowAndShrink; g2.WrapContents = false; g2.Margin = new Padding(0);
         sprawdz = Guzik("Sprawdź aktualizacje"); sprawdz.Click += delegate { Sprawdz(); };
         aktualizuj = Guzik("Aktualizuj wybrane"); aktualizuj.Enabled = false; aktualizuj.Click += delegate { Aktualizuj(); };
@@ -369,15 +399,16 @@ class OknoPorzadki : Form
         string firma, strona = Sprzet.StronaProducenta(Sprzet.Producent, Sprzet.Model, out firma);
         Button bios = Guzik("BIOS (strona " + firma + ")"); bios.Click += delegate { Otworz(strona); };
         g2.Controls.Add(sprawdz); g2.Controls.Add(aktualizuj); p.Controls.Add(g2);
+        pomin = Guzik("Nie proponuj tego"); pomin.Visible = false; pomin.Click += delegate { Pomin(); }; g2.Controls.Add(pomin);
         odradzane.AutoSize = true; odradzane.Anchor = AnchorStyles.Left; odradzane.Margin = new Padding(12, 3, 3, 3); odradzane.Visible = false;
-        odradzane.CheckedChanged += delegate { PokazSterowniki(); }; g2.Controls.Add(odradzane);
+        odradzane.CheckedChanged += delegate { PokazAktualizacje(); }; g2.Controls.Add(odradzane);
         sterowniki = NowaLista(new string[] { "Skąd", "Nazwa", "Masz", "Nowa", "Uwagi" }, new int[] { 72, 245, 118, 90, 215 });
-        programy = NowaLista(new string[] { "Nazwa", "Masz", "Nowa" }, new int[] { 400, 165, 165 });
+        programy = NowaLista(new string[] { "Nazwa", "Masz", "Nowa", "Uwagi" }, new int[] { 255, 115, 115, 255 });
         TabPage z1 = new TabPage("Sterowniki i Windows"), z2 = new TabPage("Programy");
         z1.Controls.Add(sterowniki); z2.Controls.Add(programy);
-        zakladki.Size = new Size((int)(772 * sk), (int)(240 * sk)); zakladki.TabPages.Add(z1); zakladki.TabPages.Add(z2);
-        zakladki.SelectedIndexChanged += delegate { aktualizuj.Enabled = Lista.SelectedItems.Count > 0; };
-        p.Controls.Add(zakladki);
+        zakladki.Size = new Size((int)(772 * sk), (int)(342 * sk)); zakladki.TabPages.Add(z1); zakladki.TabPages.Add(z2);
+        zakladki.SelectedIndexChanged += delegate { aktualizuj.Enabled = Lista.SelectedItems.Count > 0; }; programy.SelectedIndexChanged += delegate { PrzyciskPomin(); };
+        PasekZakladek pz = new PasekZakladek(zakladki, sk, Font); pz.Width = zakladki.Width; pz.Margin = new Padding(3, 6, 3, 0); p.Controls.Add(pz); zakladki.Margin = new Padding(3, 0, 3, 3); p.Controls.Add(zakladki);
         stanAkt.AutoSize = true; stanAkt.Margin = new Padding(3, 4, 3, 3);
         stanAkt.Text = "Sam niczego nie instaluję. Wybierz pozycję z listy i kliknij „Aktualizuj wybrane”."; p.Controls.Add(stanAkt);
         FlowLayoutPanel g3 = new FlowLayoutPanel(); g3.AutoSize = true; g3.AutoSizeMode = AutoSizeMode.GrowAndShrink; g3.WrapContents = false; g3.Margin = new Padding(0);
@@ -385,23 +416,71 @@ class OknoPorzadki : Form
         g3.Controls.Add(gdzie); g3.Controls.Add(wu);
         if (Sprzet.Ma(0x10DE)) g3.Controls.Add(nv); if (Sprzet.Ma(0x1002)) g3.Controls.Add(amd); if (Sprzet.Ma(0x8086)) g3.Controls.Add(it);
         if (strona != null) g3.Controls.Add(bios); p.Controls.Add(g3);
-        zakladki.SelectedIndexChanged += delegate { foreach (Control c in g3.Controls) c.Visible = zakladki.SelectedIndex == 0; PokazSterowniki(); };
+        zakladki.SelectedIndexChanged += delegate { foreach (Control c in g3.Controls) c.Visible = zakladki.SelectedIndex == 0; PokazAktualizacje(); };
         g3.MinimumSize = new Size(0, wu.PreferredSize.Height + 6);
-        // Zewnętrzne zakładki: dotychczasowe okno i „Co zajmuje miejsce”.
-        TabPage a1 = new TabPage("Czyszczenie i aktualizacje"), a2 = new TabPage("Co zajmuje miejsce");
-        a1.UseVisualStyleBackColor = a2.UseVisualStyleBackColor = true;
-        p.Location = new Point((int)(8 * sk), (int)(6 * sk)); a1.Controls.Add(p); a2.Controls.Add(miejsca = new PanelMiejsca(sk, Font));
-        glowne.Location = new Point(14, 14); glowne.TabPages.Add(a1); glowne.TabPages.Add(a2);
-        // Rozmiar zakładek dopasowany do treści, gdy ta jest już ułożona.
-        EventHandler dopasuj = delegate { glowne.Size = new Size(p.Width + (int)(30 * sk), p.Height + (int)(48 * sk)); };
-        p.SizeChanged += dopasuj; dopasuj(null, null);
-        glowne.SelectedIndexChanged += delegate { if (glowne.SelectedIndex == 1) miejsca.Otwarto(); };
-        Controls.Add(glowne);
+        foreach (string n in Zakladki) { TabPage z = new TabPage(n); z.UseVisualStyleBackColor = true; glowne.TabPages.Add(z); }
+        Zakladka a = new Zakladka(), b = new Zakladka(); b.Controls.Add(p);
+        dwa.Dock = DockStyle.Fill; a.Padding = new Padding((int)(8 * sk)); a.Controls.Add(dwa); cz.Location = new Point((int)(8 * sk), (int)(6 * sk));
+        foreach (string n in new string[] { "Zbędne pliki", "Uszkodzone pliki" }) { TabPage z = new TabPage(n); z.UseVisualStyleBackColor = true; z.AutoScroll = true; dwa.TabPages.Add(z); }
+        PasekZakladek pd = new PasekZakladek(dwa, sk, Font); pd.Dock = DockStyle.Top; a.Controls.Add(pd); dwa.TabPages[0].Controls.Add(cz); PanelUszkodzone uszk = new PanelUszkodzone(); uszk.Postep = delegate(Praca x, string y) { Zglos(Uszkodz, x, y); }; dwa.TabPages[1].Controls.Add(uszk); dwa.SelectedIndexChanged += delegate { Znak(); };
+        glowne.TabPages[Czyszczenie].Controls.Add(a); glowne.TabPages[Aktual].Controls.Add(b);
+        glowne.TabPages[Zajete].Controls.Add(miejsca = new PanelMiejsca(sk, Font)); miejsca.Postep = delegate(Praca x, string y) { Zglos(Zajete, x, y); };
+        // Stały rozmiar, żeby okno nie skakało przy zmianie zakładki. Na małym ekranie zakładki się przewijają.
+        Rectangle e = Screen.FromPoint(Cursor.Position).WorkingArea; int bok = (int)(206 * sk), gora = (int)(66 * sk);
+        ClientSize = new Size(Math.Min((int)(1034 * sk), e.Width - 20), Math.Min((int)(684 * sk), e.Height - SystemInformation.CaptionHeight - 20));
+        Wyglad.TloOkna(this);
+        menu = new MenuBoczne(Zakladki, sk, Font); menu.Bounds = new Rectangle(0, 0, bok, ClientSize.Height); menu.TabIndex = 0; menu.Wybor += Pokaz; Controls.Add(menu);
+        tytul.AutoSize = podtytul.AutoSize = true; tytul.Font = new Font("Segoe UI", 16, FontStyle.Bold); tytul.Location = new Point(bok + (int)(12 * sk), (int)(9 * sk)); podtytul.Location = new Point(bok + (int)(14 * sk), (int)(41 * sk)); if (!Wyglad.Prosty) podtytul.ForeColor = Wyglad.Szary;
+        int zs = Math.Min((int)(410 * sk), ClientSize.Width - bok - (int)(346 * sk)); znak = new ZnakPracy(sk); znak.Bounds = new Rectangle(ClientSize.Width - zs - (int)(14 * sk), (int)(13 * sk), zs, (int)(40 * sk));
+        Controls.Add(znak); Controls.Add(tytul); Controls.Add(podtytul);
+        glowne.Location = new Point(bok, gora); glowne.Size = new Size(ClientSize.Width - bok, ClientSize.Height - gora); Tytul(0);
+        glowne.SelectedIndexChanged += delegate { if (glowne.SelectedIndex >= 0) Tytul(glowne.SelectedIndex); if (IsHandleCreated) Wejdz(); };
+        Controls.Add(glowne); Wyglad.Ubierz(this); Podpowiedzi.Dodaj(this); // pozostałe zakładki dostają dymki, gdy powstają
     }
 
-    public void PokazMiejsca() { glowne.SelectedIndex = 1; }
+    static FlowLayoutPanel Kolumna()
+    {
+        FlowLayoutPanel p = new FlowLayoutPanel(); p.FlowDirection = FlowDirection.TopDown; p.WrapContents = false;
+        p.AutoSize = true; p.AutoSizeMode = AutoSizeMode.GrowAndShrink; p.Location = new Point(14, 14); return p;
+    }
 
-    protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); TopMost = false; Policz(null); }
+    public bool Pracuje { get { return usuwam || Array.Exists(panele, delegate(Zakladka z) { return z != null && z.Pracuje; }); } }
+    public void Poczekaj() { Pytanie.Powiedz(this, "Porządki", "Trwa usuwanie", "Poczekaj, aż się skończy, i wtedy zamknij okno."); }
+    protected override void OnFormClosing(FormClosingEventArgs e) { if (e.CloseReason == CloseReason.UserClosing && Pracuje) { e.Cancel = true; Poczekaj(); } base.OnFormClosing(e); }
+
+    public void Pokaz(int nr) { glowne.SelectedIndex = nr; Tytul(nr); } // przed pokazaniem okna zakładki nie zgłaszają zmiany
+    void Tytul(int nr) { menu.Wybrany = nr; tytul.Text = Zakladki[nr]; podtytul.Text = Podpowiedzi.Zakladki[nr]; Znak(); }
+
+    // Strona zgłasza, że pracuje albo skończyła. Może to zrobić także wtedy, gdy widać inną.
+    void Zglos(int nr, Praca p, string s) { prace[nr] = p; opisy[nr] = s; int m = nr == Uszkodz ? Czyszczenie : nr; if (p == Praca.Brak || Widoczna != nr) menu.Oznacz(m, p); Znak(); }
+    int Widoczna { get { return menu.Wybrany == Czyszczenie && dwa.SelectedIndex == 1 ? Uszkodz : menu.Wybrany; } }
+    void Znak()
+    {
+        int nr = Widoczna; znak.Ustaw(prace[nr], opisy[nr]); int m = menu.Wybrany, drugi = nr == Uszkodz ? Czyszczenie : nr == Czyszczenie ? Uszkodz : nr;
+        menu.Oznacz(m, prace[nr] == Praca.Trwa || prace[drugi] == Praca.Trwa ? Praca.Trwa : Praca.Brak); // wynik tej strony widać u góry
+    }
+
+    Zakladka Nowa(int nr)
+    {
+        if (nr == Przegl) return new PanelPrzeglad(Przeglad.Punkty(delegate { Pokaz(Aktual); }, delegate { Pokaz(Zajete); }, delegate { Pokaz(Autost); }));
+        if (nr == Progr) return new PanelProgramy();
+        if (nr == Dodat) return new PanelDodatki();
+        if (nr == Pomoc) return new PanelPomoc();
+        return new PanelAutostart();
+    }
+
+    void Wejdz()
+    {
+        int nr = glowne.SelectedIndex; if (nr < 0) return; // zakładki jeszcze się tworzą
+        if (nr == Czyszczenie) { if (!policzone) { policzone = true; Policz(null); } return; }
+        if (nr == Aktual) return;
+        if (nr == Zajete) { miejsca.Otwarto(); return; }
+        if (panele[nr] != null) { panele[nr].Powrot(); return; }
+        Zakladka z = panele[nr] = Nowa(nr); z.Postep = delegate(Praca x, string y) { Zglos(nr, x, y); }; Wyglad.Ubierz(z); Podpowiedzi.Dodaj(z); glowne.TabPages[nr].Controls.Add(z); z.CreateControl(); z.Otwarto();
+    }
+
+    protected override void OnActivated(EventArgs e) { base.OnActivated(e); int nr = glowne.SelectedIndex; if (nr >= 0 && panele[nr] != null) panele[nr].Powrot(); }
+    protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); TopMost = false; Wejdz(); }
 
     Label Naglowek(string s) { Label l = new Label(); l.Text = s; l.AutoSize = true; l.Font = new Font(Font, FontStyle.Bold); l.Margin = new Padding(3, 8, 3, 4); return l; }
     ListView NowaLista(string[] kol, int[] sz)
@@ -441,10 +520,9 @@ class OknoPorzadki : Form
                 c.CheckedChanged += delegate { Przycisk(); }; duze.Controls.Add(c);
             }
             foreach (Control c in duze.Controls) h += c.PreferredSize.Height + c.Margin.Vertical;
-            h = Math.Min(h + 4, (int)(110 * sk));
+            h = Math.Min(h + 4, (int)(230 * sk));
         }
         duze.Size = new Size((int)(760 * sk), h); duze.Visible = h > 0;
-        zakladki.Height = (int)(240 * sk) - (h > 0 ? h + duze.Margin.Vertical : 0); // okno nie rośnie poza ekran
     }
 
     void Przycisk()
@@ -456,7 +534,7 @@ class OknoPorzadki : Form
 
     void Policz(string komunikat)
     {
-        zajete = true; Przycisk();
+        zajete = true; Przycisk(); Zglos(Czyszczenie, Praca.Trwa, "Liczę, ile można usunąć…");
         try { wolne.Text = "Wolne miejsce: " + (new DriveInfo(Sprzet.Systemowy).AvailableFreeSpace / 1073741824.0).ToString("0.0") + " GB"; } catch { }
         if (komunikat != null) stanCz.Text = komunikat;
         Watek(delegate
@@ -467,7 +545,7 @@ class OknoPorzadki : Form
                 Ui(delegate { bajty[nr] = w.Bajty; rozmiary[nr].Text = Smieci.Rozmiar(w.Bajty); });
             }
             List<DuzyElement> l = new List<DuzyElement>(); try { l = Smieci.Duze(Smieci.Temp, DateTime.Now.AddDays(-7)); } catch { }
-            Ui(delegate { PokazDuze(l); zajete = false; Przycisk(); });
+            Ui(delegate { PokazDuze(l); zajete = false; Przycisk(); Zglos(Czyszczenie, Praca.Gotowe, "Gotowe"); });
         });
     }
 
@@ -478,9 +556,10 @@ class OknoPorzadki : Form
         List<DuzyElement> wielkie = ZaznaczoneDuze();
         foreach (DuzyElement e in wielkie) opis += "\n• " + e.Sciezka + ": " + Smieci.Rozmiar(e.Bajty);
         if (co.Count == 0 && wielkie.Count == 0) return;
-        if (MessageBox.Show(this, "Usunąć trwale?\n" + opis + "\n\nTego nie da się cofnąć.", "Porządki", MessageBoxButtons.YesNo,
-            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-        zajete = true; Przycisk(); foreach (CheckBox c in pola) c.Enabled = false; duze.Enabled = false; stanCz.Text = "Usuwam…";
+        bool kosz = co.Contains(4), grozne = kosz || wielkie.Count > 0;
+        if (!Pytanie.Zadaj(this, "Porządki", grozne ? "Uwaga, tych plików nie odzyskasz" : "Usunąć zbędne pliki?", (grozne ? "Zostaną usunięte na zawsze:" : "Programy odtworzą je same, gdy będą potrzebne:") + opis + (kosz ? "\n\nZnikną też zdjęcia i dokumenty, które leżą w Koszu. Zajrzyj do niego najpierw." : ""),
+            "Usuń", grozne ? "Sprawdziłem, nic z tego nie jest mi potrzebne" : null)) return;
+        usuwam = zajete = true; Przycisk(); foreach (CheckBox c in pola) c.Enabled = false; duze.Enabled = false; stanCz.Text = "Usuwam…"; Zglos(Czyszczenie, Praca.Trwa, "Usuwam, nie zamykaj okna…");
         Watek(delegate
         {
             long b = 0; int pom = 0;
@@ -488,7 +567,7 @@ class OknoPorzadki : Form
             foreach (DuzyElement e in wielkie) { WynikCzyszczenia w = Smieci.UsunDuzy(e, DateTime.Now.AddDays(-7)); b += w.Bajty; pom += w.Pominiete; }
             Ui(delegate
             {
-                foreach (CheckBox c in pola) c.Enabled = true; duze.Enabled = true;
+                usuwam = false; foreach (CheckBox c in pola) c.Enabled = true; duze.Enabled = true;
                 Policz("Usunięte: " + (b > 0 ? Smieci.Rozmiar(b) : "nic") + "." + (pom > 0 ? " Pominięte pliki (używane lub chronione): " + pom + "." : ""));
             });
         });
@@ -498,9 +577,9 @@ class OknoPorzadki : Form
     {
         if (Lista.SelectedItems.Count == 0) return;
         Aktualizacja a = (Aktualizacja)Lista.SelectedItems[0].Tag;
-        if (a.Odradzana || a.Uwagi.StartsWith("BIOS"))
+        if (a.Skad != "Program" && (a.Odradzana || a.Uwagi.StartsWith("BIOS")))
         {
-            MessageBox.Show(this, a.Nazwa + "\n\n" + a.Uwagi + ".", "Porządki", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Pytanie.Powiedz(this, "Porządki", a.Nazwa, a.Uwagi + ".");
             return;
         }
         if (a.Skad != "Program")
@@ -511,11 +590,19 @@ class OknoPorzadki : Form
         }
         if (!Regex.IsMatch(a.Id, @"^[A-Za-z0-9][A-Za-z0-9.+_\-]*$"))
         {
-            MessageBox.Show(this, "Tego programu nie da się zaktualizować stąd. Zrób to w nim samym.", "Porządki"); return;
+            Pytanie.Powiedz(this, "Porządki", a.Nazwa, "Tego programu nie da się zaktualizować stąd. Zrób to w nim samym."); return;
         }
-        if (MessageBox.Show(this, "Zaktualizować ten program?\n\n" + a.Nazwa + "\n" + a.Masz + " → " + a.Nowa +
-            "\n\nNajpierw go zamknij. Otworzy się czarne okno z postępem, a Windows może zapytać o zgodę.",
-            "Porządki", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        string tresc = (a.Ryzyko == null ? "" : a.Ryzyko + "\n\nJeśli tamten program działa dobrze, bezpieczniej nie aktualizować.\n\n") + a.Masz + " → " + a.Nowa + (a.Duza ? "\nTo duża zmiana wersji. Program może działać inaczej, a płatny może wymagać nowej licencji." : "") +
+            "\n\nNajpierw go zamknij. Otworzy się czarne okno z postępem, a Windows może zapytać o zgodę.";
+        if (a.Ryzyko == null) { if (Pytanie.Zadaj(this, "Porządki", "Zaktualizować: " + a.Nazwa + "?", tresc, "Aktualizuj", null)) UruchomAktualizacje(a); return; }
+        bool punkt; if (!Pytanie.Zadaj(this, "Porządki", "Uwaga, aktualizujesz: " + a.Nazwa, tresc, "Aktualizuj", "Rozumiem i mimo to chcę zaktualizować", out punkt)) return;
+        if (!punkt) { UruchomAktualizacje(a); return; }
+        stanAkt.Text = "Tworzę punkt przywracania, to może potrwać minutę…"; Zglos(Aktual, Praca.Trwa, "Tworzę punkt przywracania…"); aktualizuj.Enabled = false;
+        Watek(delegate { string b = PunktPrzywracania.Utworz(); Ui(delegate { aktualizuj.Enabled = Lista.SelectedItems.Count > 0; Zglos(Aktual, b == null ? Praca.Brak : Praca.Blad, "Nie udało się, powód jest na dole"); if (b == null) UruchomAktualizacje(a); else stanAkt.Text = b + " Dlatego niczego nie aktualizuję. Spróbuj ponownie albo odznacz punkt przywracania."; }); });
+    }
+
+    void UruchomAktualizacje(Aktualizacja a)
+    {
         try
         {
             Process.Start(new ProcessStartInfo("cmd.exe", "/c winget upgrade --id " + a.Id + " --exact --source winget & echo. & pause"));
@@ -525,6 +612,35 @@ class OknoPorzadki : Form
     }
 
     // Odradzane pozycje są domyślnie schowane, żeby nikt ich nie zainstalował przez pomyłkę.
+    void PokazAktualizacje() { PokazSterowniki(); PokazProgramy(); }
+
+    void PokazProgramy()
+    {
+        int ukryte = 0; programy.SelectedItems.Clear(); programy.Items.Clear();
+        foreach (Aktualizacja a in zProgramow)
+        {
+            if (a.Odradzana) { ukryte++; if (!odradzane.Checked) continue; }
+            ListViewItem w = new ListViewItem(new string[] { a.Nazwa, a.Masz, a.Nowa, a.Uwagi }); w.Tag = a; w.ToolTipText = a.Nazwa + "\n" + (a.Ryzyko ?? a.Uwagi);
+            if (a.Ryzyko != null) w.ForeColor = Color.Firebrick; else if (a.Pomijana) w.ForeColor = Color.Gray; programy.Items.Add(w);
+        }
+        if (zProgramow.Count > 0) zakladki.TabPages[1].Text = "Programy (" + (zProgramow.Count - ukryte) + ")";
+        if (zakladki.SelectedIndex == 1) { odradzane.Text = "Pokaż też ryzykowne i pominięte (" + ukryte + ")"; odradzane.Visible = ukryte > 0; }
+        aktualizuj.Enabled = Lista.SelectedItems.Count > 0; PrzyciskPomin();
+    }
+
+    void PrzyciskPomin()
+    {
+        Aktualizacja a = programy.SelectedItems.Count > 0 ? (Aktualizacja)programy.SelectedItems[0].Tag : null;
+        pomin.Visible = zakladki.SelectedIndex == 1; pomin.Enabled = a != null && a.Id != ""; pomin.Text = a != null && a.Pomijana ? "Proponuj znowu" : "Nie proponuj tego";
+    }
+
+    void Pomin()
+    {
+        if (programy.SelectedItems.Count == 0) return; Aktualizacja a = (Aktualizacja)programy.SelectedItems[0].Tag; bool tak = !a.Pomijana;
+        try { Powiazania.Pomijaj(a.Id, tak); Powiazania.OcenAktualizacje(zProgramow, global::Programy.Lista()); } catch (Exception e) { stanAkt.Text = "Nie udało się zapisać: " + e.Message; return; }
+        PokazAktualizacje(); stanAkt.Text = a.Nazwa + (tak ? ": nie będę już proponować tej aktualizacji." : ": znowu będę proponować aktualizacje.");
+    }
+
     void PokazSterowniki()
     {
         int ukryte = 0, dobre = 0; aktualizuj.Enabled = false; sterowniki.SelectedItems.Clear(); sterowniki.Items.Clear();
@@ -544,9 +660,9 @@ class OknoPorzadki : Form
 
     void Sprawdz()
     {
-        sprawdz.Enabled = false; zWindows = new List<Aktualizacja>(); PokazSterowniki(); programy.Items.Clear();
-        zakladki.TabPages[0].Text = "Sterowniki i Windows"; zakladki.TabPages[1].Text = "Programy"; aktualizuj.Enabled = false; stanAkt.Text = "Sprawdzam, to może potrwać minutę lub dwie…";
-        int zostalo = 2, ile = 0; string bledy = "";
+        sprawdz.Enabled = false; zWindows = new List<Aktualizacja>(); zProgramow = new List<Aktualizacja>(); PokazAktualizacje();
+        zakladki.TabPages[0].Text = "Sterowniki i Windows"; zakladki.TabPages[1].Text = "Programy"; aktualizuj.Enabled = false; stanAkt.Text = "Sprawdzam, to może potrwać minutę lub dwie…"; Zglos(Aktual, Praca.Trwa, "Szukam aktualizacji, do 2 minut…");
+        int zostalo = 2, ile = 0, schowane = 0; string bledy = "";
         Action<Func<List<Aktualizacja>>, string> zrob = delegate(Func<List<Aktualizacja>> f, string nazwa)
         {
             Watek(delegate
@@ -558,21 +674,18 @@ class OknoPorzadki : Form
                     bledy += blad;
                     if (l != null && nazwa == "Programy")
                     {
-                        foreach (Aktualizacja a in l)
-                        {
-                            ListViewItem w = new ListViewItem(new string[] { a.Nazwa, a.Masz, a.Nowa }); w.Tag = a; w.ToolTipText = a.Nazwa; programy.Items.Add(w); ile++;
-                        }
-                        zakladki.TabPages[1].Text = "Programy (" + l.Count + ")";
+                        zProgramow = l; PokazAktualizacje(); foreach (Aktualizacja a in l) if (!a.Odradzana) ile++; else schowane++;
+                        if (l.Count == 0) zakladki.TabPages[1].Text = "Programy (0)";
                     }
                     else if (l != null)
                     {
-                        zWindows = l; PokazSterowniki(); foreach (Aktualizacja a in l) if (!a.Odradzana) ile++;
+                        zWindows = l; PokazAktualizacje(); foreach (Aktualizacja a in l) if (!a.Odradzana) ile++;
                         if (l.Count == 0) zakladki.TabPages[0].Text = "Sterowniki i Windows (0)";
                     }
                     if (--zostalo > 0) return;
-                    sprawdz.Enabled = true;
+                    sprawdz.Enabled = true; Zglos(Aktual, bledy != "" ? Praca.Blad : Praca.Gotowe, bledy != "" ? "Nie wszystko udało się sprawdzić" : ile > 0 ? "Gotowe, znalezione: " + ile : "Gotowe");
                     stanAkt.Text = bledy + (ile > 0 ? "Znalezione: " + ile + ". Wybierz pozycję i kliknij „Aktualizuj wybrane”."
-                        : bledy == "" ? "Wszystko aktualne." : "");
+                        : bledy == "" && schowane == 0 ? "Wszystko aktualne." : "") + (schowane > 0 ? " Ryzykowne i pominięte programy, których nie proponuję: " + schowane + "." : "");
                 });
             });
         };
