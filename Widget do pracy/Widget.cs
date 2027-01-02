@@ -228,7 +228,7 @@ class OknoUstawien : Form
 
     public OknoUstawien(Ustawienia u, Wiersz[] w, MethodInvoker zmiana, Action<int> ustawMiejsce, Func<Keys, string> zmienSkrot, Icon ikona)
     {
-        ust = u; Text = "Ustawienia zegarów"; Icon = ikona; TopMost = true;
+        ust = u; Text = "Ustawienia zegarów"; Icon = ikona;
         Font = new Font("Segoe UI", 10); AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14);
@@ -749,12 +749,12 @@ class Okno : Form
 
     void PokazUstawienia()
     {
-        if (oknoUst != null) { oknoUst.Activate(); return; }
+        if (oknoUst != null) { Wyglad.NaWierzch(oknoUst); return; }
         oknoUst = new OknoUstawien(ust, w, delegate { ust.Zapisz(); Ustaw(); Widocznosc(); },
             UstawMiejsce, ZmienSkrot, ikonaOkien);
         oknoUst.FormClosed += delegate { oknoUst = null; Edycja(false); };
         ukryty = false; Edycja(true);
-        oknoUst.Show(); oknoUst.Activate();
+        oknoUst.Show(); Wyglad.NaWierzch(oknoUst);
     }
 
     bool WlaczSkrot(Keys s)

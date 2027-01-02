@@ -3,4 +3,4 @@ using System.Reflection;
 [assembly: AssemblyTitle("Widget stanu komputera")]
 [assembly: AssemblyDescription("Pokazuje stan komputera na pulpicie i pomaga w porządkach")]
 [assembly: AssemblyProduct("Widget stanu komputera")]
-[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]

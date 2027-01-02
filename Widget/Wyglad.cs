@@ -10,6 +10,14 @@ using System.Windows.Forms;
 
 static class Wyglad
 {
+    // Na górze jest zawsze okno otwarte jako ostatnie. Żadne nie zostaje nad wszystkim na stałe, oprócz zegarów i podsumowania gry (bez ramki).
+    public static void NaWierzch(Form f)
+    {
+        foreach (Form x in new System.Collections.ArrayList(Application.OpenForms)) if (x != f && x.TopMost && x.FormBorderStyle != FormBorderStyle.None) x.TopMost = false;
+        if (f.WindowState == FormWindowState.Minimized) f.WindowState = FormWindowState.Normal;
+        f.TopMost = true; f.Activate(); f.TopMost = false;
+    }
+
     public static readonly Color Tlo = Color.FromArgb(247, 248, 250), Menu = Color.FromArgb(30, 35, 41), Linia = Color.FromArgb(226, 229, 234), Szary = Color.FromArgb(95, 102, 112), Akcent = Color.FromArgb(28, 128, 72), Czerwony = Color.FromArgb(190, 40, 40);
     public static bool Prosty { get { return SystemInformation.HighContrast; } } // przy dużym kontraście zostają kolory Windows
 

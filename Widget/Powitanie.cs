@@ -59,5 +59,6 @@ class OknoPowitalne : Form
         };
         p.Controls.Add(skrot); p.Controls.Add(start); p.Controls.Add(stan); p.Controls.Add(ok); Controls.Add(p); AcceptButton = ok; Wyglad.Okno(this); Podpowiedzi.Dodaj(p);
     }
+    protected override void OnShown(EventArgs e) { base.OnShown(e); Wyglad.NaWierzch(this); }
     static CheckBox Pole(string s, bool z) { CheckBox c = new CheckBox(); c.Text = s; c.AutoSize = true; c.Checked = z; return c; }
 }

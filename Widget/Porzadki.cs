@@ -480,7 +480,7 @@ class OknoPorzadki : Form
     }
 
     protected override void OnActivated(EventArgs e) { base.OnActivated(e); int nr = glowne.SelectedIndex; if (nr >= 0 && panele[nr] != null) panele[nr].Powrot(); }
-    protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); TopMost = false; Wejdz(); }
+    protected override void OnShown(EventArgs e) { base.OnShown(e); Wyglad.NaWierzch(this); Wejdz(); }
 
     Label Naglowek(string s) { Label l = new Label(); l.Text = s; l.AutoSize = true; l.Font = new Font(Font, FontStyle.Bold); l.Margin = new Padding(3, 8, 3, 4); return l; }
     ListView NowaLista(string[] kol, int[] sz)

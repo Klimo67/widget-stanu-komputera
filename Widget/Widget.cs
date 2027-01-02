@@ -231,7 +231,7 @@ class OknoUstawien : Form
 #endif
     public OknoUstawien(Ustawienia u, Wiersz[] w, MethodInvoker zmiana, Action<int> ustawMiejsce, Func<Keys, string> zmienSkrot, Icon ikona)
     {
-        ust = u; Text = "Ustawienia zegarów"; Icon = ikona; TopMost = true;
+        ust = u; Text = "Ustawienia zegarów"; Icon = ikona;
         Font = new Font("Segoe UI", 10); AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(14);
@@ -893,7 +893,7 @@ class Okno : Form
 #if !PRACA
     void PokazLacze()
     {
-        if (oknoLacza != null) { oknoLacza.WindowState = FormWindowState.Normal; oknoLacza.Activate(); return; }
+        if (oknoLacza != null) { Wyglad.NaWierzch(oknoLacza); return; }
         oknoLacza = new OknoLacza(ikonaOkien);
         oknoLacza.FormClosed += delegate { oknoLacza = null; };
         oknoLacza.Show();
@@ -901,7 +901,7 @@ class Okno : Form
 
     void PokazInformacje()
     {
-        if (oknoInf != null) { oknoInf.WindowState = FormWindowState.Normal; oknoInf.Activate(); return; }
+        if (oknoInf != null) { Wyglad.NaWierzch(oknoInf); return; }
         oknoInf = new OknoInformacje(ikonaOkien);
         oknoInf.FormClosed += delegate { oknoInf = null; };
         oknoInf.Show();
@@ -910,7 +910,7 @@ class Okno : Form
     // nr: zakładka do otwarcia, -1 zostawia tę, która jest.
     void PokazPorzadki(int nr)
     {
-        if (oknoPorz != null) { if (nr >= 0) oknoPorz.Pokaz(nr); oknoPorz.WindowState = FormWindowState.Normal; oknoPorz.Activate(); return; }
+        if (oknoPorz != null) { if (nr >= 0) oknoPorz.Pokaz(nr); Wyglad.NaWierzch(oknoPorz); return; }
         oknoPorz = new OknoPorzadki(ikonaOkien); if (nr >= 0) oknoPorz.Pokaz(nr);
         oknoPorz.FormClosed += delegate { oknoPorz = null; };
         oknoPorz.Show();
@@ -965,7 +965,7 @@ class Okno : Form
     void PokazProblemDysku()
     {
         StanDysku s = chory; if (s == null) return;
-        if (oknoDysk != null) { oknoDysk.Activate(); return; }
+        if (oknoDysk != null) { Wyglad.NaWierzch(oknoDysk); return; }
         string opis = Zdrowie.Problem(s); if (opis == null) { chory = null; return; }
         oknoDysk = new OknoInfo("Dysk " + s.Litery + " zgłasza problem", opis + "\n\nSkopiuj ważne pliki na zewnętrzny dysk lub do chmury." +
             (s.Litery.Length > 2 ? "\nKopiowanie między " + s.Litery + " nie pomoże, bo to ten sam dysk." : ""), "Rozumiem", delegate
@@ -1049,7 +1049,7 @@ class Okno : Form
 
     void PokazUstawienia()
     {
-        if (oknoUst != null) { oknoUst.Activate(); return; }
+        if (oknoUst != null) { Wyglad.NaWierzch(oknoUst); return; }
         oknoUst = new OknoUstawien(ust, w, delegate { ust.Zapisz(); Ustaw(); Widocznosc(); },
             UstawMiejsce, ZmienSkrot, ikonaOkien);
 #if !PRACA
@@ -1057,15 +1057,15 @@ class Okno : Form
 #endif
         oknoUst.FormClosed += delegate { oknoUst = null; Edycja(false); };
         ukryty = false; Edycja(true);
-        oknoUst.Show(); oknoUst.Activate();
+        oknoUst.Show(); Wyglad.NaWierzch(oknoUst);
     }
 
 #if !PRACA
     OknoAktualizacji oknoAkt;
     void PokazAktualizacje()
     {
-        if (oknoAkt != null) { oknoAkt.Activate(); return; }
-        oknoAkt = new OknoAktualizacji(ikonaOkien, delegate { return oknoPorz != null && oknoPorz.Pracuje; }, Close); oknoAkt.FormClosed += delegate { oknoAkt = null; }; oknoAkt.Show(); oknoAkt.Activate();
+        if (oknoAkt != null) { Wyglad.NaWierzch(oknoAkt); return; }
+        oknoAkt = new OknoAktualizacji(ikonaOkien, delegate { return oknoPorz != null && oknoPorz.Pracuje; }, Close); oknoAkt.FormClosed += delegate { oknoAkt = null; }; oknoAkt.Show();
     }
 #endif
     bool WlaczSkrot(Keys s)

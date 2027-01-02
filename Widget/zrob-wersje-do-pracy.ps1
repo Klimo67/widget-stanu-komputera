@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("Widget stanu komputera (wersja do pracy)")]
 [assembly: AssemblyDescription("Pokazuje zużycie procesora, pamięci, dysków, grafiki i sieci")]
 [assembly: AssemblyProduct("Widget do pracy")]
-[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
 "@, $utf)
 [IO.File]::WriteAllText("$cel\zbuduj.cmd", "@echo off`r`nrem Buduje WidgetDoPracy.exe z plikow .cs w tym folderze kompilatorem wbudowanym w Windows.`r`ncd /d `"%~dp0`"`r`n`"%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:WidgetDoPracy.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll Widget.cs Sprzet.cs Wyglad.cs Opis.cs`r`nif errorlevel 1 (echo Blad budowania & exit /b 1)`r`necho Gotowe: WidgetDoPracy.exe`r`n")
 cmd /c "`"$cel\zbuduj.cmd`" < nul"

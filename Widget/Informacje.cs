@@ -136,7 +136,7 @@ class OknoInformacje : Form
 
     protected override void OnShown(EventArgs e)
     {
-        base.OnShown(e); Activate(); TopMost = false;
+        base.OnShown(e); Wyglad.NaWierzch(this);
         Thread w = new Thread((ThreadStart)delegate
         {
             List<string[]> l = Informacje.Zbierz();

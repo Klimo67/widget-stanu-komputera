@@ -128,7 +128,7 @@ class OknoAktualizacji : Form
 
     protected override void OnShown(EventArgs e)
     {
-        base.OnShown(e); znak.Ustaw(Praca.Trwa, "Sprawdzam…");
+        base.OnShown(e); Wyglad.NaWierzch(this); znak.Ustaw(Praca.Trwa, "Sprawdzam…");
         WTle(delegate { nowe = NowaWersja.Sprawdz(); }, delegate
         {
             if (nowe == null) { znak.Ustaw(Praca.Gotowe, "Masz najnowszą wersję"); return; }

@@ -150,7 +150,7 @@ class OknoLacza : Form
         Controls.Add(p); Wyglad.Okno(this);
     }
 
-    protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); TopMost = false; }
+    protected override void OnShown(EventArgs e) { base.OnShown(e); Wyglad.NaWierzch(this); }
     protected override void OnFormClosed(FormClosedEventArgs e) { if (Test != null) Test.Przerwij(); base.OnFormClosed(e); }
     void Ui(MethodInvoker f) { try { if (!IsDisposed) BeginInvoke(f); } catch { } }
     static string Opis(WynikPingu w) { return !w.Jest ? "brak odpowiedzi" : Math.Round(w.Srednia) + " ms" + (w.Brak > 0 ? ", bez odpowiedzi: " + w.Brak + " z " + w.Ile : ""); }
